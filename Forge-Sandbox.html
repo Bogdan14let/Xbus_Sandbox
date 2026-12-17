@@ -1,0 +1,3902 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Кузница — честная ковка v17</title>
+<style>
+/* ===================== СТИЛИ ===================== */
+:root{
+  --bg:#120e0b;--panel:#1a1410;--line:#3a2c20;--ink:#eadfca;--dim:#a39580;
+  --ember:#ff7a1a;--brass:#c9a35a;--ok:#7fcf7a;--bad:#e8625a;--steam:#9fb4bd;
+}
+*{box-sizing:border-box;user-select:none}
+body{margin:0;font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow:hidden}
+#game{display:flex;height:100vh}
+#stage{flex:1;position:relative;min-width:0}
+canvas{display:block;width:100%;height:100%;cursor:none}
+#orderPanel{position:absolute;top:56px;left:16px;max-width:360px;background:rgba(18,13,9,.95);border:1px solid var(--ember);border-radius:8px;padding:10px 14px;z-index:20;pointer-events:none;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+#orderPanel[hidden]{display:none}
+#orderPanel h3{margin:0 0 6px;font:italic 600 15px Georgia,serif;color:var(--brass)}
+#hint{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:rgba(18,14,11,.85);border:1px solid var(--line);padding:7px 16px;border-radius:20px;font-size:13px;color:var(--brass);pointer-events:none;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+#keys{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--dim);display:flex;gap:14px;flex-wrap:wrap;pointer-events:none}
+kbd{font:600 11px "Segoe UI",sans-serif;background:#2a2018;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;margin-right:4px;color:var(--ink)}
+#hud{width:380px;background:var(--panel);border-left:2px solid var(--line);overflow-y:auto;padding:14px 16px 20px}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+h1{font:italic 700 24px "Palatino Linotype",Palatino,Georgia,serif;margin:0;color:var(--brass)}
+h2{font:italic 600 16px "Palatino Linotype",Palatino,Georgia,serif;margin:0 0 8px;color:var(--ink)}
+section{padding:12px 0;border-top:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:2px 0}
+.row span:first-child{color:var(--dim)}
+.row span:last-child{font-weight:600}
+button,select{font:inherit;color:var(--ink);background:#2a2018;border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%;transition:background .15s,border-color .15s}
+button{cursor:pointer}
+button:hover:not(:disabled){background:#3a2b1d;border-color:var(--brass)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:var(--ember);border-color:var(--ember);color:#1a0d02;font-weight:700}
+button.primary:hover:not(:disabled){background:#ff9540;border-color:#ff9540}
+button.quiet{background:none;color:var(--dim)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.tool{text-align:left;padding:8px;line-height:1.25}
+.tool small{display:block;color:var(--dim);font-size:11px;margin-top:2px}
+.tool.active{background:#3d2a14;border-color:var(--ember);box-shadow:0 0 12px rgba(255,122,26,.25)}
+.bar{height:10px;background:#0e0a07;border:1px solid var(--line);border-radius:5px;position:relative;overflow:hidden;margin:5px 0}
+.bar i{position:absolute;top:0;bottom:0;left:0;display:block}
+.heat{background:linear-gradient(90deg,#333,#7a1a1a 30%,#d23a1a 50%,#ff8a00 70%,#ffd700 90%,#fff2c0)}
+.mask{right:0;left:auto;background:#0e0a07}
+.win{border-left:2px solid #fff;border-right:2px solid #fff;background:rgba(255,255,255,.15)}
+.winq{border-bottom:3px solid var(--steam);background:rgba(159,180,189,.2)}
+.legend{font-size:11px;color:var(--dim);display:flex;gap:12px}
+.legend b{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
+#grade{font:italic 700 18px "Palatino Linotype",Georgia,serif}
+label{font-size:12px;color:var(--dim);display:block;margin:6px 0 3px}
+@media (max-width:820px){#game{flex-direction:column}#stage{min-height:58vh}#hud{width:100%;border-left:0;border-top:2px solid var(--line)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#shop,#bench,#testBox,#stampBox{position:absolute;inset:0;background:rgba(12,9,7,.97);display:flex;flex-direction:column;padding:14px 16px;gap:10px;z-index:5}
+#shop[hidden],#bench[hidden],#testBox[hidden],#stampBox[hidden],#weldBox[hidden]{display:none}
+#shopBody,#testBody,#stampBody{flex:1;overflow-y:auto}
+.srow{display:flex;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:6px;background:#1a1410}
+.srow b{flex:1}.srow button{width:auto}
+.dim{color:var(--dim);font-size:13px}
+#benchTop{display:flex;justify-content:space-between;align-items:center}
+#bcv{flex:1;min-height:0;width:100%;cursor:default;border:1px solid var(--line);border-radius:8px}
+#benchCtl{display:grid;grid-template-columns:repeat(5,1fr) auto auto auto;gap:8px;align-items:end}
+.mini{display:flex;gap:4px;margin-top:4px}.mini button{padding:3px 0;font-size:11px}
+#benchMsg{min-height:20px;color:var(--brass);font-size:13px}
+#contracts{display:flex;flex-direction:column;gap:6px}
+.crow{border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#1a1410;font-size:12px}
+.crow .req{color:var(--dim)}
+.crow .risk{color:var(--bad);font-weight:600}
+.crow .reward{color:var(--brass);font-weight:700}
+.crow button{width:auto;margin-top:6px;padding:4px 10px}
+#activeBox{border:1px solid var(--ember);border-radius:6px;padding:8px 10px;background:#2a1a0e;margin-bottom:6px}
+#testBox .trow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)}
+#testBox .tsec{font:700 11px "Segoe UI",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--brass);margin:12px 0 2px}
+#testBox .tbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:0 0 5px}
+#testBox .tbar>i{display:block;height:100%;border-radius:3px}
+#testBox .tnote{font-size:12px;color:var(--dim);margin:2px 0 6px;line-height:1.45}
+#testBox .verdict{font:italic 700 20px Georgia,serif;color:var(--brass);margin-top:8px}
+
+/* ===== Мобильная версия ===== */
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#game{height:100vh;height:100dvh}
+canvas{touch-action:none;-webkit-touch-callout:none}
+#shop,#bench,#testBox,#stampBox{overflow-y:auto}
+#touchBar{display:none}
+body.touch #keys{display:none}
+body.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;flex-direction:column-reverse;flex-wrap:wrap-reverse;align-items:flex-end;gap:6px;max-height:calc(100% - 64px);z-index:4}
+#touchBar button{width:auto;min-width:68px;min-height:44px;padding:6px 10px;font-size:13px;background:rgba(26,20,16,.9);touch-action:manipulation}
+#touchBar button.active{background:#3d2a14;border-color:var(--ember);color:var(--ember)}
+body.touch button,body.touch select{min-height:40px}
+@media (max-height:520px) and (orientation:landscape){
+  #game{flex-direction:row}
+  #stage{min-height:0}
+  #hud{width:300px;border-left:2px solid var(--line);border-top:0;padding:10px 12px 16px}
+}
+
+/* ===== Зачарование ===== */
+#enchantBox{position:absolute;inset:0;background:rgba(12,9,7,.97);display:flex;flex-direction:column;padding:14px 16px;gap:10px;z-index:6}
+#enchantBox[hidden]{display:none}
+#enchBody,#enchSelected{scrollbar-width:none;-ms-overflow-style:none}
+#enchBody::-webkit-scrollbar,#enchSelected::-webkit-scrollbar{display:none;width:0;height:0}
+.circle-btn{display:flex;align-items:center;gap:6px;padding:6px 8px;text-align:left;border-radius:6px;font-size:12px}
+.circle-btn.active{background:#3d2a14;border-color:var(--ember);box-shadow:0 0 10px rgba(255,122,26,.25)}
+.circle-swatch{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.circle-btn.disabled{opacity:.4;cursor:not-allowed}
+#mrList .row{padding:1px 0}
+</style>
+</head>
+<body>
+<div id="game">
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hint"></div>
+    <div id="orderPanel" hidden></div>
+
+    <!-- Магазин / оружейная -->
+    <div id="shop" hidden>
+      <div id="benchTop">
+        <h2 style="margin:0">Оружейная и рынок</h2>
+        <span id="coins" style="color:var(--brass);font-weight:700"></span>
+        <button id="shopClose" style="width:auto">Закрыть (M)</button>
+      </div>
+      <div id="shopBody"></div>
+    </div>
+
+    <!-- Верстак -->
+    <div id="bench" hidden>
+      <div id="benchTop">
+        <h2 style="margin:0">Верстак</h2>
+        <select id="kindSel" style="width:auto">
+          <option value="sword">Меч</option>
+          <option value="sword0">Меч без гарды</option>
+          <option value="axe">Топор</option>
+          <option value="spear">Копьё</option>
+        </select>
+        <button id="benchReset" style="width:auto" title="Вернуть детали на места">↺ Расставить</button>
+        <button id="benchClose" style="width:auto">Закрыть (B)</button>
+      </div>
+      <canvas id="bcv"></canvas>
+      <div id="weldBox" hidden>
+        <div class="row"><span>Кузнечная сварка</span><span id="weldTxt"></span></div>
+        <div class="bar"><i id="weldFill" style="background:var(--ember);width:0"></i></div>
+      </div>
+      <div id="benchCtl">
+        <div id="sl0"><label id="lb0">Клинок</label><select id="sBlade"></select></div>
+        <div id="sl1"><label id="lb1">Гарда</label><select id="sGuard"></select></div>
+        <div id="sl2"><label id="lb2">Рукоять</label><select id="sGrip"></select></div>
+        <div id="jl0"><label id="lj0">Клинок ↔ гарда</label><select id="j1"></select></div>
+        <div id="jl1"><label id="lj1">Гарда ↔ рукоять</label><select id="j2"></select></div>
+        <button id="cutBtn">✂ Обрезать</button>
+        <button id="asmBtn" class="primary">Собрать</button>
+        <button id="clrBtn" class="quiet">Очистить склад</button>
+      </div>
+      <div id="benchMsg">Выбери сохранённые детали (при сборке они расходуются). Детали можно таскать мышью, крутить колёсиком или за кружок над деталью; двойной клик — вернуть на место.</div>
+    </div>
+
+    <!-- Тест-стенд -->
+    <div id="testBox" hidden>
+      <div id="benchTop">
+        <h2 style="margin:0">Тест-стенд</h2>
+        <button id="testClose" style="width:auto">Закрыть</button>
+      </div>
+      <div id="testBody"></div>
+    </div>
+
+    <!-- Штампы -->
+    <div id="stampBox" hidden>
+      <div id="benchTop">
+        <h2 style="margin:0">Штампы и оправки</h2>
+        <button id="stampClose" style="width:auto">Закрыть</button>
+      </div>
+      <div id="stampBody"></div>
+    </div>
+
+    <div id="enchantBox" hidden>
+      <div id="benchTop">
+        <h2 style="margin:0">✨ Зачарование оружия</h2>
+        <button id="enchClose" style="width:auto">Закрыть</button>
+      </div>
+      <div id="enchBody" style="flex:1;overflow-y:auto">
+        <div class="row"><span>Оружие</span><span id="enchWeapon">—</span></div>
+        <div class="row"><span>Стоимость</span><span id="enchCost">—</span></div>
+        <div class="row"><span>Слоты чар (выбрано / доступно)</span><span id="enchSlots">0 / 4</span></div>
+        <h3 style="margin:10px 0 4px;font:italic 600 14px Georgia,serif">Выбранные круги</h3>
+        <div id="enchSelected" style="display:flex;flex-wrap:wrap;gap:4px;max-height:130px;overflow-y:auto"></div>
+        <h3 style="margin:10px 0 4px;font:italic 600 14px Georgia,serif">Круги <span id="enchFound" class="dim" style="font:400 12px 'Segoe UI',sans-serif"></span></h3>
+        <div style="display:flex;gap:6px;margin-bottom:6px">
+          <input id="enchSearch" type="search" placeholder="Поиск: «огня», «молнии IV»…" style="flex:1;min-width:0;background:#2a2018;border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:7px 10px;font:inherit">
+          <button id="enchAuto" style="width:auto" title="Выбрать самые сильные открытые круги">⚡ Авто</button>
+          <button id="enchClear" style="width:auto" class="quiet">Сброс</button>
+        </div>
+        <div id="enchCircles" class="grid2"></div>
+        <button id="enchMore" class="quiet" style="margin-top:6px" hidden>Показать ещё</button>
+        <h3 style="margin:10px 0 4px;font:italic 600 14px Georgia,serif">Предпросмотр</h3>
+        <div id="enchPreview" class="dim" style="font-size:12px;min-height:60px"></div>
+      </div>
+      <button id="enchApply" class="primary">Зачаровать</button>
+    </div>
+
+    <div id="touchBar">
+      <button id="tbMode">✋ Двигать</button>
+      <button id="tbBellows">Мехи</button>
+      <button id="tbRot">↻ Вращать</button>
+      <button id="tbFlip">Перевернуть</button>
+      <button id="tbPin">Закрепить</button>
+      <button id="tbQuench">Закалить</button>
+    </div>
+    <div id="keys">
+      <span><kbd>ЛКМ</kbd>взять</span><span><kbd>ПКМ</kbd>удар</span>
+      <span><kbd>F</kbd>перевернуть</span><span><kbd>G</kbd>закрепить</span>
+      <span><kbd>R</kbd>вращать</span><span><kbd>T</kbd>фиксация</span>
+      <span><kbd>Q</kbd>закалить</span><span><kbd>Пробел</kbd>меха</span>
+      <span><kbd>C</kbd>уголь</span><span><kbd>B</kbd>верстак</span><span><kbd>M</kbd>рынок</span>
+    </div>
+  </main>
+
+  <aside id="hud">
+    <header>
+      <h1>Кузница</h1>
+      <button id="muteBtn" class="quiet" style="width:auto;padding:2px 8px">Звук: вкл</button>
+    </header>
+
+    <!-- Заготовка -->
+    <section style="border-top:0;padding-top:4px">
+      <h2>Заготовка</h2>
+      <div class="grid2">
+        <div>
+          <label for="sizeSelect">Размер, мм</label>
+          <select id="sizeSelect">
+            <option value="100,70">100 × 70 (10)</option>
+            <option value="200,140" selected>200 × 140 (20)</option>
+            <option value="300,210">300 × 210 (30)</option>
+            <option value="500,350">500 × 350 (50)</option>
+          </select>
+        </div>
+        <div>
+          <label for="matSelect">Материал</label>
+          <select id="matSelect">
+            <option value="iron">Железо (10)</option>
+            <option value="steel" selected>Сталь (25)</option>
+            <option value="bronze">Бронза (15)</option>
+            <option value="wood">Дерево (5)</option>
+            <option value="gold">Золото (60)</option>
+            <option value="titanium">Титан (80)</option>
+            <option value="copper">Медь (12)</option>
+            <option value="silver">Серебро (40)</option>
+            <option value="aluminum">Алюминий (18)</option>
+            <option value="lead">Свинец (8)</option>
+            <option value="castiron">Чугун (20)</option>
+            <optgroup label="Из таблицы Менделеева">
+              <option value="nickel">Никель (Ni) (35)</option>
+              <option value="cobalt">Кобальт (Co) (55)</option>
+              <option value="zinc">Цинк (Zn) (9)</option>
+              <option value="tin">Олово (Sn) (14)</option>
+              <option value="chromium">Хром (Cr) (45)</option>
+              <option value="manganese">Марганец (Mn) (22)</option>
+              <option value="magnesium">Магний (Mg) (20)</option>
+              <option value="vanadium">Ванадий (V) (65)</option>
+              <option value="molybdenum">Молибден (Mo) (70)</option>
+              <option value="zirconium">Цирконий (Zr) (75)</option>
+              <option value="tungsten">Вольфрам (W) (110)</option>
+              <option value="platinum">Платина (Pt) (140)</option>
+              <option value="iridium">Иридий (Ir) (180)</option>
+              <option value="palladium">Палладий (Pd) (100)</option>
+            </optgroup>
+          </select>
+        </div>
+      </div>
+      <button id="spawnBtn" class="primary" style="margin-top:10px">Положить на наковальню</button>
+    </section>
+
+    <!-- Инструмент -->
+    <section>
+      <h2>Инструмент</h2>
+      <div class="tools">
+        <button id="toolHammer" class="tool active"><kbd>1</kbd>Молот<small>осаживает</small></button>
+        <button id="toolFlat" class="tool"><kbd>2</kbd>Гладилка<small>разглаживает</small></button>
+        <button id="toolFile" class="tool"><kbd>3</kbd>Напильник<small>зачищает</small></button>
+        <button id="toolSharp" class="tool"><kbd>4</kbd>Точило<small>затачивает</small></button>
+        <button id="toolCarve" class="tool"><kbd>5</kbd>Резец<small>дерево</small></button>
+        <button id="toolChisel" class="tool"><kbd>6</kbd>Зубило<small>рубит металл</small></button>
+        <button id="toolStamp" class="tool"><kbd>7</kbd>Штамп<small>отверстия, долы</small></button>
+        <button id="toolWeld" class="tool"><kbd>8</kbd>Сварка<small>соединяет металл</small></button>
+        <button id="toolAxe" class="tool"><kbd>9</kbd>Заточка топора<small>скос лезвия на торце</small></button>
+      </div>
+    </section>
+
+    <!-- Горн -->
+    <section>
+      <h2>Горн</h2>
+      <div class="row"><span>Уголь</span><span id="fuelTxt">100%</span></div>
+      <div class="bar"><i id="fuelFill" style="background:#6b5a48;width:100%"></i></div>
+      <div class="row"><span>Жар огня</span><span id="fireTxt">—</span></div>
+      <div class="bar"><i id="fireFill" class="heat" style="width:30%"></i></div>
+      <div class="grid2" style="margin-top:8px">
+        <button id="bellowsBtn">Качать меха</button>
+        <button id="coalBtn">Уголь (15м)</button>
+      </div>
+      <button id="smeltBtn" class="primary" style="margin-top:8px" disabled>Сплавить в горне</button>
+      <label for="quenchSel" style="margin-top:8px">Среда закалки</label>
+      <select id="quenchSel">
+        <option value="water">Вода — быстрая, риск трещин</option>
+        <option value="oil">Масло — мягкая, ниже риск</option>
+      </select>
+    </section>
+
+    <!-- Металл -->
+    <section>
+      <h2>Металл</h2>
+      <div class="row"><span>Материал</span><span id="vMat">—</span></div>
+      <div class="row"><span>Размер</span><span id="vSize">—</span></div>
+      <div class="row"><span>Температура</span><span id="vTemp">—</span></div>
+      <div class="bar heat"><i id="tMask" class="mask" style="width:100%"></i></div>
+      <div class="bar" style="height:6px;margin-top:-2px">
+        <i id="winForge" class="win"></i><i id="winQ" class="winq"></i>
+      </div>
+      <div class="legend">
+        <span><b style="background:#fff"></b>ковка</span>
+        <span id="legQ" style="display:none"><b style="background:var(--steam)"></b>закалка</span>
+      </div>
+      <div class="row" style="margin-top:8px"><span>Состояние</span><span id="vState">—</span></div>
+      <div class="row"><span>Шероховатость</span><span id="vRough">—</span></div>
+      <div class="bar"><i id="roughFill" style="width:0"></i></div>
+      <div class="row"><span>Острота</span><span id="vSharp">—</span></div>
+      <div class="row"><span>Окалина</span><span id="vScale">—</span></div>
+      <div class="row"><span>Твёрдость</span><span id="vHard">—</span></div>
+      <div class="row"><span>Ковкость</span><span id="vMall">—</span></div>
+      <div class="row"><span>Риск трещин</span><span id="vRisk">—</span></div>
+      <div class="row"><span>Сторона</span><span id="vSide">—</span></div>
+      <div class="row"><span>Поворот</span><span id="vAngle">—</span></div>
+      <div class="row" style="margin-top:6px"><span>Качество</span><span id="grade">—</span></div>
+    </section>
+
+    <!-- ===== Ранг кузнеца и магия ===== -->
+    <section>
+      <h2>Ранг кузнеца</h2>
+      <div class="row"><span>Текущий</span><span id="mrMain">Новичок кузнец</span></div>
+      <div class="row"><span>Выковано всего</span><span id="mrWeapons">0</span></div>
+      <div class="bar"><i id="mrBar" style="background:var(--brass);width:0"></i></div>
+      <div class="row dim" style="font-size:12px"><span id="mrNext">→ Опытный: 5</span></div>
+      <details style="margin-top:6px">
+        <summary style="cursor:pointer;color:var(--brass);font-size:12px">Все ранги и звания</summary>
+        <div id="mrList" style="font-size:12px;margin-top:4px"></div>
+      </details>
+
+      <div id="magicSection" hidden style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+        <h2>✨ Магия</h2>
+        <div class="row"><span>Интеллект</span><span id="intLvl">0</span></div>
+        <div class="bar"><i id="intBar" style="background:var(--brass);width:0"></i></div>
+        <div class="row dim" style="font-size:12px">
+          <span id="intXP">0 / 10 XP</span>
+          <span id="intTotal">0 XP всего</span>
+        </div>
+        <div class="grid3" style="margin-top:6px">
+          <button data-buy="1">+1 XP · 100м</button>
+          <button data-buy="5">+5 XP · 500м</button>
+          <button data-buy="10">+10 XP · 1000м</button>
+        </div>
+        <div class="grid3" style="margin-top:6px">
+          <button data-buy="100">+100 XP · 10 000м</button>
+          <button data-buy="1000">+1000 XP · 100 000м</button>
+          <button data-buy="10000">+10 000 XP · 1 000 000м</button>
+        </div>
+        <button id="intBuyMax" style="margin-top:6px">Купить int на все деньги</button>
+        <button id="intResetBtn" class="quiet" style="margin-top:6px;font-size:12px">
+          Сбросить int (+10м/XP)
+        </button>
+
+        <div class="row" style="margin-top:10px"><span>Уровень магии</span><span id="mgLvl">0</span></div>
+        <div class="row dim" style="font-size:12px"><span id="mgNeed">→ lvl 1: нужен int 11</span></div>
+        <div class="row"><span id="mgUsable" style="font-size:12px">⛔</span></div>
+        <div class="row"><span>Слотов чар на оружие</span><span id="mgSlots">4</span></div>
+        <div class="row"><span>Открыто кругов (заклинаний)</span><span id="mgSpells">4</span></div>
+        <div class="grid2" style="margin-top:6px">
+          <button id="mgUpBtn" class="primary" disabled>Повысить магию</button>
+          <button id="mgMaxBtn" disabled>До максимума</button>
+        </div>
+
+        <div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px">
+          <div class="row"><span>Звание</span><span id="mgRank">—</span></div>
+          <div id="mgRankRow" style="margin-top:4px;font-size:12px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Действия -->
+    <section>
+      <h2>Действия</h2>
+      <div class="grid2">
+        <button id="flipBtn">Перевернуть (F)</button>
+        <button id="quenchBtn" disabled>Закалить</button>
+      </div>
+      <button id="pinBtn" style="margin-top:8px" disabled>Закрепить (G)</button>
+      <button id="lockBtn" style="margin-top:8px" disabled>Зафиксировать поворот (T)</button>
+      <button id="resetBtn" class="quiet" style="margin-top:8px">Очистить кузницу</button>
+      <button id="resetAllBtn"
+              style="margin-top:8px;background:#3a1a1a;border-color:var(--bad);color:var(--bad);font-weight:700">
+        ⚠ Сбросить ВЕСЬ прогресс
+      </button>
+    </section>
+
+    <!-- Детали -->
+    <section>
+      <h2>Детали и верстак</h2>
+      <label for="partType">Тип детали</label>
+      <select id="partType">
+        <option value="blade">Клинок</option>
+        <option value="guard">Гарда</option>
+        <option value="grip">Рукоять</option>
+        <option value="head">Головка</option>
+        <option value="haft">Древко</option>
+      </select>
+      <div class="grid2" style="margin-top:8px">
+        <button id="wrapBtn" disabled>Обмотать (5м)</button>
+        <button id="saveBtn" disabled>Сохранить деталь</button>
+      </div>
+      <label for="weaponType">Тип оружия для сборки</label>
+      <select id="weaponType">
+        <option value="sword">Меч</option>
+        <option value="sword0">Меч без гарды</option>
+        <option value="axe">Топор</option>
+        <option value="spear">Копьё</option>
+      </select>
+      <button id="saveWeaponBtn" class="primary" style="margin-top:8px" disabled>Сохранить как оружие</button>
+      <button id="benchBtn" style="margin-top:8px">Верстак (B)</button>
+      <button id="shopBtn" style="margin-top:8px">Рынок (M)</button>
+      <div class="row" style="margin-top:6px"><span>Монеты</span><span id="coinTxt">0</span></div>
+    </section>
+
+    <!-- Контракты -->
+    <section>
+      <h2>Заказы <span class="dim" style="font:400 12px 'Segoe UI',sans-serif">· активный: Tab</span></h2>
+      <div id="activeBox"></div>
+      <button id="refreshContractsBtn" style="margin-bottom:6px">🔄 Обновить заказы</button>
+      <div id="contracts"></div>
+    </section>
+  </aside>
+</div>
+
+<script>
+/* ===================== УТИЛИТЫ ===================== */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const mix = (a,b,t) => a.map((v,i) => v + (b[i]-v)*t);
+const rgb = c => `rgb(${c.map(Math.round)})`;
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pickOf = a => a[Math.floor(Math.random()*a.length)];
+const uid = () => Date.now()*100 + Math.floor(Math.random()*100);
+
+/* ===================== ХРАНИЛИЩЕ ===================== */
+const mem = {};
+const store = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)) || []; }catch(e){ return mem[k] || []; } },
+  set(k,v){ mem[k]=v; try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const MKEY = 'forge.money.v1';
+const KEY  = 'forge.parts.v1';
+const SKEY = 'forge.swords.v1';
+const CKEY = 'forge.contracts.v1';
+const AKEY = 'forge.active.v1';
+const STOCK= 'forge.stock.v1';
+const ALKEY= 'forge.alloys.v1';
+
+/* ===================== ЛИМИТ ===================== */
+const MAX_BILLETS = 6;
+
+/* ===================== МАТЕРИАЛЫ ===================== */
+const MATS = {
+  iron:     {name:'Железо',  base:[150,152,156], maxT:1200, forge:[700,1100], heat:20, malleability:1.1,  resist:1.0,  crackRisk:.15, quench:null,       price:10},
+  wood:     {name:'Дерево',  base:[150,108,66],  maxT:300,  forge:[99999,99999], heat:5, malleability:1.3, resist:.4,  crackRisk:.05, quench:null,       wood:true, price:5},
+  steel:    {name:'Сталь',   base:[172,186,206], maxT:1400, forge:[800,1250], heat:15, malleability:1.0,  resist:1.1,  crackRisk:.2,  quench:[730,900],  price:25},
+  bronze:   {name:'Бронза',  base:[196,124,64],  maxT:1000, forge:[550,900],  heat:30, malleability:1.35, resist:.8,   crackRisk:.1,  quench:null,       price:15},
+  gold:     {name:'Золото',  base:[230,200,110], maxT:1100, forge:[600,950],  heat:30, malleability:1.45, resist:.6,   crackRisk:.12, quench:null,       price:60},
+  titanium: {name:'Титан',   base:[176,196,214], maxT:1600, forge:[900,1350], heat:15, malleability:.85,  resist:1.35, crackRisk:.35, quench:[850,1050], price:80},
+  copper:   {name:'Медь',    base:[200,130,80],  maxT:1080, forge:[600,950],  heat:28, malleability:1.4,  resist:.75,  crackRisk:.08, quench:null,       price:12},
+  silver:   {name:'Серебро', base:[220,220,225], maxT:960,  forge:[550,880],  heat:28, malleability:1.4,  resist:.7,   crackRisk:.1,  quench:null,       price:40},
+  aluminum: {name:'Алюминий',base:[210,215,220], maxT:660,  forge:[350,600],  heat:26, malleability:1.3,  resist:.65,  crackRisk:.15, quench:null,       price:18},
+  lead:     {name:'Свинец',  base:[140,140,150], maxT:400,  forge:[200,350],  heat:25, malleability:1.5,  resist:.5,   crackRisk:.02, quench:null,       price:8},
+  castiron: {name:'Чугун',   base:[110,110,120], maxT:1300, forge:[900,1200], heat:15, malleability:.7,   resist:1.2,  crackRisk:.45, quench:null,       price:20},
+  // --- из таблицы Менделеева ---
+  nickel:    {name:'Никель (Ni)', base:[185,190,188], maxT:1350, forge:[750,1150], heat:18, malleability:1.0, resist:1.05, crackRisk:0.15, quench:null, price:35},
+  cobalt:    {name:'Кобальт (Co)', base:[150,165,190], maxT:1450, forge:[850,1250], heat:16, malleability:0.9, resist:1.2, crackRisk:0.25, quench:[800,1000], price:55},
+  zinc:      {name:'Цинк (Zn)', base:[175,185,195], maxT:420, forge:[200,380], heat:25, malleability:1.2, resist:0.45, crackRisk:0.1, quench:null, price:9},
+  tin:       {name:'Олово (Sn)', base:[205,208,212], maxT:230, forge:[120,210], heat:30, malleability:1.6, resist:0.3, crackRisk:0.02, quench:null, price:14},
+  chromium:  {name:'Хром (Cr)', base:[195,205,215], maxT:1600, forge:[900,1350], heat:14, malleability:0.75, resist:1.3, crackRisk:0.4, quench:[900,1100], price:45},
+  manganese: {name:'Марганец (Mn)', base:[165,150,160], maxT:1300, forge:[800,1200], heat:16, malleability:0.8, resist:1.15, crackRisk:0.4, quench:null, price:22},
+  magnesium: {name:'Магний (Mg)', base:[215,220,225], maxT:640, forge:[300,550], heat:28, malleability:1.25, resist:0.5, crackRisk:0.12, quench:null, price:20},
+  vanadium:  {name:'Ванадий (V)', base:[150,160,170], maxT:1550, forge:[900,1350], heat:15, malleability:0.9, resist:1.3, crackRisk:0.3, quench:[850,1050], price:65},
+  molybdenum:{name:'Молибден (Mo)', base:[160,165,170], maxT:1650, forge:[950,1400], heat:14, malleability:0.8, resist:1.35, crackRisk:0.35, quench:[900,1100], price:70},
+  zirconium: {name:'Цирконий (Zr)', base:[170,178,185], maxT:1500, forge:[850,1300], heat:15, malleability:0.95, resist:1.25, crackRisk:0.28, quench:null, price:75},
+  tungsten:  {name:'Вольфрам (W)', base:[120,125,135], maxT:1700, forge:[1050,1550], heat:12, malleability:0.6, resist:1.5, crackRisk:0.35, quench:null, price:110},
+  platinum:  {name:'Платина (Pt)', base:[225,228,232], maxT:1500, forge:[800,1250], heat:24, malleability:1.2, resist:0.9, crackRisk:0.08, quench:null, price:140},
+  iridium:   {name:'Иридий (Ir)', base:[200,205,215], maxT:1700, forge:[1000,1500], heat:12, malleability:0.7, resist:1.55, crackRisk:0.45, quench:null, price:180},
+  palladium: {name:'Палладий (Pd)', base:[210,212,215], maxT:1400, forge:[750,1150], heat:24, malleability:1.25, resist:0.85, crackRisk:0.1, quench:null, price:100}
+};
+// Сплавы (заполняются при сплавлении)
+const ALLOYS = {};
+// Потолок риска трещин для любого материала и сплава
+const MAX_CRACK = 0.28;
+for (const k in MATS) MATS[k].crackRisk = Math.min(MATS[k].crackRisk, MAX_CRACK);
+
+const STOPS = [[550,[78,40,36]],[650,[128,32,16]],[750,[190,44,16]],[900,[235,96,16]],[1050,[255,155,36]],[1200,[255,212,100]],[1400,[255,246,210]],[1600,[255,255,240]]];
+function heatRGB(T, cold){ if(T<=400) return cold; let pv=[400,cold]; for(const s of STOPS){ if(T<=s[0]) return mix(pv[1],s[1],(T-pv[0])/(s[0]-pv[0])); pv=s; } return pv[1]; }
+
+/* ===================== ЭКОНОМИКА ===================== */
+const MULT = {steel:1, iron:.6, bronze:.5, gold:2.5, titanium:2.2, copper:.45, silver:1.8, aluminum:.4, lead:.2, castiron:.4, wood:.15, nickel:1.0, cobalt:1.6, zinc:0.25, tin:0.3, chromium:1.4, manganese:0.7, magnesium:0.45, vanadium:1.9, molybdenum:2.0, zirconium:2.0, tungsten:3.0, platinum:3.5, iridium:4.2, palladium:2.8};
+
+/* ===== Стартовый капитал (1500 монет при первом запуске) ===== */
+const STARTING_MONEY = 1500;
+
+/* ===== Сплавы: хранение и восстановление ===== */
+function loadAlloys(){
+  try{
+    const o=JSON.parse(localStorage.getItem(ALKEY));
+    return (o && typeof o==='object' && !Array.isArray(o)) ? o : (mem[ALKEY]||{});
+  }catch(e){ return mem[ALKEY]||{}; }
+}
+function saveAlloys(o){ mem[ALKEY]=o; try{ localStorage.setItem(ALKEY, JSON.stringify(o)); }catch(e){} }
+function registerAlloy(id, mat, mult, persist=true){
+  mat.crackRisk=Math.min(mat.crackRisk, MAX_CRACK);
+  MATS[id]=mat; MULT[id]=mult;
+  if(persist){ const o=loadAlloys(); o[id]={mat, mult}; saveAlloys(o); }
+}
+function validAlloy(m){
+  return m && typeof m.name==='string' && Array.isArray(m.base) && m.base.length===3 &&
+    Array.isArray(m.forge) && m.forge.length===2 && [m.maxT,m.heat,m.malleability,m.resist,m.crackRisk,m.price].every(Number.isFinite);
+}
+(function restoreAlloys(){
+  const o=loadAlloys();
+  for(const id in o){
+    const e=o[id];
+    if(e && validAlloy(e.mat)) registerAlloy(id, e.mat, Number.isFinite(e.mult)?e.mult:1, false);
+  }
+})();
+const PERFECT_BONUS = 1.5;
+function priceOf(base, mat, q){
+  let p = base * (MULT[mat]||1) * (q/100);
+  if(q === 100) p *= PERFECT_BONUS;
+  return Math.round(p);
+}
+
+/* ===== Деньги: ленивая инициализация стартового капитала ===== */
+function money(){
+  const arr = store.get(MKEY);
+  if (!Array.isArray(arr) || arr.length === 0){
+    store.set(MKEY, [STARTING_MONEY]);
+    return STARTING_MONEY;
+  }
+  return +arr[0] || 0;
+}
+function setMoney(v){ store.set(MKEY,[v]); renderCoins(); }
+function renderCoins(){ $('coins').textContent = money()+' монет'; $('coinTxt').textContent = money(); }
+
+/* ===== ПОЛНЫЙ СБРОС ПРОГРЕССА ===== */
+function resetAllProgress(){
+  const keys = [
+    MKEY, KEY, SKEY, CKEY, AKEY, STOCK, ALKEY,
+    'forge.int.v1', 'forge.magic.v1', 'forge.crafted.v1', 'forge.stats.v1', 'forge.billets.v1'
+  ];
+  for (const k of keys){
+    try { localStorage.removeItem(k); } catch(e){}
+    delete mem[k];
+  }
+  // Очищаем сплавы в памяти
+  for (const k of Object.keys(ALLOYS)) delete ALLOYS[k];
+  for (const k of Object.keys(MATS)) if (k.startsWith('alloy_')) delete MATS[k];
+
+  // Обновляем интерфейс на случай, если перезагрузка страницы заблокирована
+  try{ billets=[]; cur=held=null; renderCoins(); renderContracts(); updateMagicHUD(); say('Весь прогресс сброшен.'); }catch(e){}
+  try{ location.reload(); }catch(e){}
+}
+
+/* ===================== СТАТИСТИКА КУЗНЕЦА ===================== */
+const SKEY_ST = 'forge.stats.v1';
+function newStats(){
+  return {crafted:0, alloy:0, triple:0, q70nc:0, q80:0, q90:0, q97:0, q98:0, q99:0, q100:0,
+    long300:0, longClean:0, last20:[], quenched:0, sold:0, s2500:0, s3000:0, s4500:0, s6000:0,
+    earned:0, resold:0, resold3:0, repaired:0, tNC:0, t65:0, t75:0, t80:0, t85:0, rankSeen:-1};
+}
+function getStats(){
+  let o = (store.get(SKEY_ST)||[])[0];
+  if (!o || typeof o !== 'object'){
+    o = newStats();
+    const old = store.get('forge.crafted.v1');            // перенос старого счётчика
+    if (Array.isArray(old) && old.length) o.crafted = +old[0] || 0;
+  } else o = {...newStats(), ...o};
+  if (!Array.isArray(o.last20)) o.last20 = [];
+  return o;
+}
+function setStats(o){ store.set(SKEY_ST, [o]); }
+function bumpStats(fn){ const o = getStats(); fn(o); setStats(o); return o; }
+
+/* Учёт собранного оружия */
+function recordCraft(w){
+  w.forged = true;
+  const pr = w.pr || [], q = w.q || 0;
+  const nc = !pr.some(p => p.cracks);
+  const nb = !pr.some(p => (p.burn||0) > 5);
+  const m = MATS[w.matId], comps = (m && m.comp) ? Object.keys(m.comp).length : 1;
+  bumpStats(s => {
+    s.crafted++;
+    if (comps > 1) s.alloy++;
+    if (comps >= 3) s.triple++;
+    if (q >= 70 && nc) s.q70nc++;
+    if (q >= 80) s.q80++;
+    if (q >= 90) s.q90++;
+    if (q >= 97) s.q97++;
+    if (q >= 98) s.q98++;
+    if (q >= 99) s.q99++;
+    if (q >= 100) s.q100++;
+    if ((w.L||0) > 300) s.long300++;
+    if (((w.L||0) > 300 || pr.length > 1) && nc && nb) s.longClean++;
+    s.last20.push(q); if (s.last20.length > 20) s.last20.shift();
+  });
+}
+/* Учёт продаж и заработка */
+function earnMoney(n){ setMoney(money() + n); bumpStats(s => { s.earned += n; }); updateMagicHUD(); }
+function earnSale(w, pr){
+  setMoney(money() + pr);
+  bumpStats(s => {
+    s.earned += pr; s.sold++;
+    if (pr > 2500) s.s2500++;
+    if (pr >= 3000) s.s3000++;
+    if (pr > 4500) s.s4500++;
+    if (pr > 6000) s.s6000++;
+    if (w && w.boughtFor){
+      if (pr > w.boughtFor) s.resold++;
+      if (pr >= 3 * w.boughtFor) s.resold3++;
+    }
+  });
+  updateMagicHUD();
+}
+
+/* ===================== РАНГИ КУЗНЕЦА (19 ступеней) ===================== */
+/* Каждый следующий ранг открывается только после предыдущего.
+   reqs: [описание, функция(stats) → текущее значение, нужно]. «Профессионал» открывает магию. */
+const MAIN_RANKS = [
+  { name:'Новичок кузнец', reqs:[] },
+  { name:'Опытный', reqs:[
+    ['Собрать оружий', s=>s.crafted, 5],
+    ['Продать оружий', s=>s.sold, 3],
+    ['Изделий 70%+ без трещин', s=>s.q70nc, 3] ]},
+  { name:'Профессионал', reqs:[                                   // ← открывает магию
+    ['Собрать оружий', s=>s.crafted, 15],
+    ['Из них из сплавов', s=>s.alloy, 3],
+    ['Успешных закалок', s=>s.quenched, 3],
+    ['Изделий с качеством 80%+', s=>s.q80, 5] ]},
+  { name:'Мастер', reqs:[
+    ['Собрать оружий', s=>s.crafted, 30],
+    ['Изделий с качеством 90%+', s=>s.q90, 5],
+    ['Оружие длиной > 300 мм', s=>s.long300, 1],
+    ['Тест-стенд без трещин', s=>s.tNC, 5] ]},
+  { name:'Продвинутый мастер', reqs:[
+    ['Собрать оружий', s=>s.crafted, 75],
+    ['Из тройных сплавов', s=>s.triple, 10],
+    ['Тест-стенд 65%+', s=>s.t65, 10] ]},
+  { name:'Эксперт', reqs:[
+    ['Собрать оружий', s=>s.crafted, 120],
+    ['Тест-стенд 75%+', s=>s.t75, 15],
+    ['Продаж дороже 2 500', s=>s.s2500, 10],
+    ['Перепродано рыночных в плюс', s=>s.resold, 10] ]},
+  { name:'Продвинутый Эксперт', reqs:[
+    ['Собрать оружий', s=>s.crafted, 200],
+    ['Изделий с качеством 98%+', s=>s.q98, 25],
+    ['Тест-стенд 80%+', s=>s.t80, 15],
+    ['Продаж дороже 4 500', s=>s.s4500, 5] ]},
+  { name:'Мастер своего дела', reqs:[
+    ['Собрать оружий', s=>s.crafted, 300],
+    ['Качество 99–100% (или 95%+ на последних 20 сборках = 50)', s=>(s.last20.length>=20 && s.last20.every(q=>q>=95)) ? 50 : s.q99, 50],
+    ['Длинных/составных без трещин и пережога', s=>s.longClean, 25] ]},
+  { name:'Мастер на все руки', reqs:[
+    ['Оружий с качеством 100%', s=>s.q100, 50] ]},
+  { name:'Легендарный кузнец', reqs:[
+    ['Собрать оружий', s=>s.crafted, 500],
+    ['Изделий на 100% качества', s=>s.q100, 100],
+    ['Тест-стенд 85%+', s=>s.t85, 30],
+    ['Продаж дороже 6 000', s=>s.s6000, 1],
+    ['Заработано монет', s=>s.earned, 50000] ]},
+  // Запредельные
+  { name:'Безумец!',               reqs:[['Заработано монет', s=>s.earned, 100000]] },
+  { name:'Легенда легенд',         reqs:[['Оружий с качеством 97%+', s=>s.q97, 400]] },
+  { name:'Всем мастерам Мастер',   reqs:[['Продано оружий не дешевле 3 000', s=>s.s3000, 1000]] },
+  { name:'Всем экспертам Эксперт', reqs:[['Выковано оружий', s=>s.crafted, 5000]] },
+  { name:'Укратитель шлака',       reqs:[['Починено оружий (ремонта в игре пока нет)', s=>s.repaired, 10000]] },
+  { name:'Из грязи в Князи',       reqs:[['Перепродано дороже покупки в 3+ раза', s=>s.resold3, 20000]] },
+  // Невообразимые
+  { name:'Торговец',               reqs:[['Заработано монет', s=>s.earned, 500000]] },
+  { name:'Предприниматель',        reqs:[['Заработано монет', s=>s.earned, 2000000]] },
+  { name:'Все любимый',            reqs:[['Продано оружий', s=>s.sold, 50000]] }
+];
+const rankDone = (r, s) => r.reqs.every(q => q[1](s) >= q[2]);
+
+/* ===================== КОНСТАНТЫ МАГИИ ===================== */
+const MAGIC_MAX       = 5000;                 // максимальный уровень магии
+const INT_PER_MAGIC   = 5;                    // уровень магии N требует int = 5 × N
+const INT_CAP         = MAGIC_MAX * INT_PER_MAGIC;   // 25 000 int — дальше растут только слоты чар
+const SLOT_BASE       = 4;                    // чар на оружие в начале
+const SLOT_PER_LEVELS = 100;                  // +1 слот чар за каждые 100 уровней магии
+const SLOT_PER_INT_OVER = 100;                // после 25 000 int: +1 слот чар за каждые 100 int
+const GEN_TOTAL       = MAGIC_MAX * 2;        // 2 новых круга на каждый уровень магии
+
+/* ===================== МАГИЧЕСКИЕ ЗВАНИЯ ===================== */
+const _mlv  = n => ['Уровень магии',       ()=>magicLevel(),    n];
+const _ench = n => ['Зачаровать оружий',   ()=>enchantedCount(), n];
+const _int  = n => ['Уровень интеллекта',  ()=>intLevel(),      n];
+const MAGIC_RANKS = [
+  { key:'novice',   name:'Маг новичок',     reqs:[_ench(1)] },
+  { key:'advanced', name:'Продвинутый Маг', reqs:[_ench(50)] },
+  { key:'genius',   name:'Гений',           reqs:[_int(10)] },
+  { key:'pupil',    name:'Ученик Круга',    reqs:[_mlv(5)] },
+  { key:'adept',    name:'Адепт',           reqs:[_mlv(10)] },
+  { key:'caster',   name:'Заклинатель',     reqs:[_mlv(25), _ench(100)] },
+  { key:'sorcerer', name:'Чародей',         reqs:[_mlv(50)] },
+  { key:'elemental',name:'Маг Стихий',      reqs:[_mlv(100), _ench(150)] },
+  { key:'magister', name:'Магистр',         reqs:[_mlv(200)] },
+  { key:'archmage', name:'Архимаг',         reqs:[_mlv(350), _ench(250)] },
+  { key:'runekeep', name:'Хранитель Рун',   reqs:[_mlv(500)] },
+  { key:'sage',     name:'Мудрец',          reqs:[_mlv(750)] },
+  { key:'highmage', name:'Верховный Маг',   reqs:[_mlv(1000), _ench(500)] },
+  { key:'circlelord',name:'Повелитель Кругов', reqs:[_mlv(1500)] },
+  { key:'elemlord', name:'Владыка Стихий',  reqs:[_mlv(2000)] },
+  { key:'starmage', name:'Звёздный Маг',    reqs:[_mlv(2500), _ench(1000)] },
+  { key:'timewarden',name:'Хранитель Времени', reqs:[_mlv(3000)] },
+  { key:'voidmage', name:'Маг Пустоты',     reqs:[_mlv(3500)] },
+  { key:'fatebringer',name:'Вершитель Судеб', reqs:[_mlv(4000)] },
+  { key:'demiurge', name:'Демиург Магии',   reqs:[_mlv(4500), _ench(2000)] },
+  { key:'omnipotent',name:'Всемогущий',     reqs:[_mlv(5000)] },
+  { key:'beyond',   name:'За Гранью Предела', reqs:[_int(55000)] },
+  { key:'ascended', name:'Вознесённый',     reqs:[_int(60000), _ench(3000)] },
+  { key:'infinite', name:'Бесконечный Разум', reqs:[_int(75000)] },
+  { key:'primal',   name:'Первородный',     reqs:[_int(100000), _ench(5000)] }
+];
+/* Сколько магических званий получено подряд (строго по очереди) */
+function magicRankCount(){
+  if (!magicUnlocked()) return 0;
+  let n = 0;
+  for (const r of MAGIC_RANKS){
+    if (r.reqs.every(q => q[1]() >= q[2])) n++; else break;
+  }
+  return n;
+}
+
+/* ===================== МАГИЧЕСКИЕ КРУГИ ===================== */
+/* Исходные 10 кругов (их id остаются прежними — старые зачарованные клинки не ломаются). */
+const CIRCLES = {
+  fire:    { name:'Круг огня',       tier:1, color:'#ff6020', base:'fire',   minMagic:0 },
+  water:   { name:'Круг воды',       tier:1, color:'#2080ff', base:'water',  minMagic:0 },
+  earth:   { name:'Круг земли',      tier:1, color:'#8b6914', base:'earth',  minMagic:0 },
+  air:     { name:'Круг воздуха',    tier:1, color:'#a0d0d0', base:'air',    minMagic:0 },
+  amplify: { name:'Круг усиления',   tier:2, color:'#ffcc00', modifier:'amplify',  minMagic:1 },
+  control: { name:'Круг контроля',   tier:2, color:'#9933ff', modifier:'control',  minMagic:2 },
+  duration:{ name:'Круг длительности',tier:2,color:'#33ff99', modifier:'duration', minMagic:3 },
+  focus:   { name:'Круг фокуса',     tier:2, color:'#ff33aa', modifier:'focus',    minMagic:4 },
+  light:   { name:'Круг света',      tier:3, color:'#fffde0', base:'light',  minMagic:5 },
+  shadow:  { name:'Круг тьмы',       tier:3, color:'#6020a0', base:'shadow', minMagic:5 }
+};
+
+/* Семейства заклинаний: [ключ, «Круг …», тип b=стихия / m=модификатор, эффект, 1=старое семейство].
+   Каждое семейство повторяется с римскими числами: Круг молнии I, II, III … — чем выше, тем сильнее.
+   Старые семейства (огонь, вода…) продолжаются со II, потому что I у них уже есть. */
+const FAMS = [
+  ['bolt','молнии','b','Разряды тока, цепные удары'],
+  ['fire','огня','b','Жар и поджог',1],
+  ['cleave','рассечения','m','Удар задевает соседние цели'],
+  ['frost','мороза','b','Обморожение, хрупкость цели'],
+  ['amplify','усиления','m','Усиливает все стихии на клинке',1],
+  ['lifesteal','вампиризма','m','Часть урона возвращается владельцу'],
+  ['venom','яда','b','Отравление, ослабление со временем'],
+  ['water','воды','b','Холод и влага',1],
+  ['pierce','пробивания','m','Игнорирует часть брони'],
+  ['nature','природы','b','Лозы и корни, исцеляющие побеги'],
+  ['earth','земли','b','Тяжесть и прочность',1],
+  ['haste','стремительности','m','Замах быстрее, чем видит глаз'],
+  ['star','звёзд','b','Звёздный свет, урон по тёмным существам'],
+  ['control','контроля','m','Управление эффектами чар',1],
+  ['fortune','удачи','m','Шанс удвоить эффект'],
+  ['blood','крови','b','Кровопускание, жажда клинка'],
+  ['air','воздуха','b','Лёгкость и скорость',1],
+  ['vengeance','возмездия','m','Ответный удар по обидчику'],
+  ['metal','металла','b','Намагничивание, сталь не тупится'],
+  ['duration','длительности','m','Эффекты длятся дольше',1],
+  ['berserk','берсерка','m','Сила растёт с каждым ударом'],
+  ['sand','песка','b','Песчаные вихри, скрытый износ'],
+  ['light','света','b','Священный свет, урон нежити',1],
+  ['phoenix','феникса','m','Возрождение после гибели'],
+  ['thunder','грома','b','Оглушительные удары'],
+  ['focus','фокуса','m','Точечный, сфокусированный удар',1],
+  ['dragon','дракона','m','Драконья ярость'],
+  ['rust','ржавчины','b','Разъедает вражескую броню'],
+  ['shadow','тьмы','b','Тьма и скрытность',1],
+  ['titan','титана','m','Чудовищная сила удара'],
+  ['lava','лавы','b','Расплавленные капли'],
+  ['legion','легиона','m','Призрачные копии клинка'],
+  ['fog','тумана','b','Скрытность, затуманивание цели'],
+  ['omen','предвестия','m','Предвидение вражеских атак'],
+  ['echo','эха','b','Каждый удар повторяется эхом'],
+  ['fate','судьбы','m','Нить судьбы подталкивает удачу'],
+  ['crystal','кристаллов','b','Преломление света, острые осколки'],
+  ['oath','клятвы','m','Нерушимое слово — оружие не ломается'],
+  ['spore','спор','b','Грибной яд, заражение'],
+  ['peace','мира','m','Лечащие удары'],
+  ['tide','приливов','b','Накатывающие волны силы'],
+  ['reflect','отражения','m','Возвращает часть урона'],
+  ['ash','пепла','b','Тление, пепельная завеса'],
+  ['dawn','рассвета','m','Свет усиливается с каждым часом'],
+  ['storm','бури','b','Вихревые порывы и молнии'],
+  ['eclipse','затмения','m','Тьма усиливает удар'],
+  ['time','времени','b','Замедляет врагов, ускоряет владельца'],
+  ['guardian','хранителя','m','Щит владельца'],
+  ['void','пустоты','b','Поглощение, пустые раны'],
+  ['hunter','охотника','m','Бонус по убегающим'],
+  ['soul','души','b','Удары по духу'],
+  ['shadowstep','теневого шага','m','Рывок сквозь врага'],
+  ['dream','грёз','b','Сонливость и иллюзии'],
+  ['awakening','пробуждения','m','Клинок оживает'],
+  ['chaos','хаоса','b','Непредсказуемый эффект'],
+  ['resonance','резонанса','m','Усиливает соседние чары'],
+  ['order','порядка','b','Стабильность и точность'],
+  ['tempering','закалки','m','Магическая закалка стали'],
+  ['gravity','гравитации','b','Притяжение, тяжесть удара'],
+  ['wrath','гнева','m','Критические удары сильнее']
+];
+const _FN = FAMS.length;
+
+function roman(n){
+  const m=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+  let r=''; for (const [v,t] of m) while (n>=v){ r+=t; n-=v; } return r;
+}
+/* доводим старые круги до общего формата */
+for (const f of FAMS) if (f[4]){
+  const c = CIRCLES[f[0]];
+  c.id = f[0]; c.fam = f[0]; c.pw = 1; c.effect = f[3];
+  c.add = c.tier === 1 ? 0.3 : 0.25; c.cost = 200 * c.tier;
+}
+const _genCache = {};
+/* Круг по id. 'g0'…'g9999' — сгенерированные: на каждый уровень магии L открываются круги g(2L-2) и g(2L-1). */
+function circleById(id){
+  if (CIRCLES[id]) return CIRCLES[id];
+  if (_genCache[id]) return _genCache[id];
+  const m = /^g(\d+)$/.exec(id); if (!m) return null;
+  const k = +m[1]; if (k >= GEN_TOTAL) return null;
+  const i = k % _FN, f = FAMS[i];
+  const pw = Math.floor(k / _FN) + 1 + (f[4] ? 1 : 0);
+  const cap = Math.min(pw - 1, 60);
+  const old = f[4] ? CIRCLES[f[0]] : null;
+  const c = {
+    id, name:`Круг ${f[1]} ${roman(pw)}`, fam:f[0], pw, gen:true, effect:f[3],
+    color: old ? old.color : `hsl(${(i*47 + pw*7) % 360} 75% 58%)`,
+    minMagic: Math.floor(k / 2) + 1,
+    add:  old ? old.add  + 0.03 * cap : 0.2 + 0.03 * cap,
+    cost: old ? old.cost + 40   * cap : 150 + 40   * cap,
+    tier: old ? old.tier : 1
+  };
+  if (f[2] === 'b') c.base = f[0]; else c.modifier = f[0];
+  return (_genCache[id] = c);
+}
+
+const COMBOS = {
+  'fire+water':  { name:'Пар',               effect:'Контроль стихий огня/воды, создание и управление густым паром', bonus:0.5 },
+  'fire+earth':  { name:'Магма',             effect:'Плавление и прожигание брони', bonus:0.4 },
+  'water+air':   { name:'Ледяной шторм',     effect:'Замедление, ледяные шипы', bonus:0.4 },
+  'fire+air':    { name:'Пламенный вихрь',   effect:'Обжигающий вихрь', bonus:0.3 },
+  'earth+air':   { name:'Пылевая буря',      effect:'Оглушение, слепота', bonus:0.3 },
+  'earth+water': { name:'Ил',                effect:'Обездвиживание', bonus:0.3 },
+  'light+shadow':{ name:'Сумеречный клинок', effect:'Фазовый урон, проникновение сквозь броню', bonus:0.6 },
+  // новые синергии
+  'air+bolt':    { name:'Небесный гром',     effect:'Молнии, бьющие с ясного неба', bonus:0.4 },
+  'bolt+water':  { name:'Электролиз',        effect:'Ток по мокрой цели, цепной паралич', bonus:0.4 },
+  'bolt+metal':  { name:'Магнитный разряд',  effect:'Клинок притягивает броню и бьёт током', bonus:0.4 },
+  'fire+frost':  { name:'Термошок',          effect:'Резкий перепад температур, броня трескается', bonus:0.5 },
+  'fire+metal':  { name:'Раскалённая сталь', effect:'Клинок светится и прожигает защиту', bonus:0.4 },
+  'earth+nature':{ name:'Дикий рост',        effect:'Корни опутывают врага', bonus:0.4 },
+  'lava+water':  { name:'Обсидиан',          effect:'Мгновенно застывающая каменная корка', bonus:0.4 },
+  'blood+venom': { name:'Гнилая кровь',      effect:'Заражение, которое не вылечить обычным путём', bonus:0.5 },
+  'chaos+order': { name:'Баланс бытия',      effect:'Хаос и порядок удерживают друг друга — чары не срываются', bonus:0.7 },
+  'time+void':   { name:'Остановка вечности',effect:'Миг замирает, удар приходит из пустоты', bonus:0.8 },
+  'dream+soul':  { name:'Лунатизм',          effect:'Враг бродит между явью и сном', bonus:0.5 },
+  'gravity+star':{ name:'Коллапс звезды',    effect:'Удар схлопывает пространство вокруг цели', bonus:0.8 },
+  'ash+fire':    { name:'Феникс из пепла',   effect:'Сожжённое возрождается в виде силы клинка', bonus:0.4 },
+  'crystal+light':{name:'Радужная грань',    effect:'Свет дробится в кристалле — ослепляющий блеск', bonus:0.4 },
+  'fog+shadow':  { name:'Саван',             effect:'Владельца почти невозможно заметить', bonus:0.4 }
+};
+/* ключи синергий должны быть в алфавитном порядке (так их ищет computeEnchantment) */
+for (const k of Object.keys(COMBOS)){ const n = k.split('+').sort().join('+'); if (n !== k){ COMBOS[n] = COMBOS[k]; delete COMBOS[k]; } }
+
+/* ===================== ХРАНЕНИЕ ПРОГРЕССА ===================== */
+const MKEY_INT = 'forge.int.v1';        // [intXP]
+const MKEY_MAG = 'forge.magic.v1';      // [{magicLevel, enchantedIds[], ranksEarned[]}]
+const MKEY_TOT = 'forge.crafted.v1';    // [totalCraftedWeapons]
+
+/* ===================== ФУНКЦИИ РАНГОВ КУЗНЕЦА ===================== */
+function totalCrafted(){ return getStats().crafted; }
+
+function mainRankIndex(st){
+  st = st || getStats();
+  let idx = 0;
+  for (let i = 1; i < MAIN_RANKS.length; i++){
+    if (rankDone(MAIN_RANKS[i], st)) idx = i; else break;   // строго по очереди
+  }
+  return idx;
+}
+function mainRank(){ return MAIN_RANKS[mainRankIndex()]; }
+
+function magicUnlocked(){
+  const proIdx = MAIN_RANKS.findIndex(r => r.name === 'Профессионал');
+  return mainRankIndex() >= proIdx;
+}
+
+/* ===================== ИНТЕЛЛЕКТ ===================== */
+const INT_XP_BUY  = 100;   // монет за 1 XP
+const INT_XP_LVL  = 10;    // XP на уровень
+const INT_XP_SELL = 10;    // монет за 1 XP при сбросе
+
+function getIntXP(){ const a = store.get(MKEY_INT); return Array.isArray(a) && a.length ? +a[0] : 0; }
+function setIntXP(v){ store.set(MKEY_INT, [Math.max(0, Math.floor(v))]); }
+function intLevel(){ return Math.floor(getIntXP() / INT_XP_LVL); }
+function intProgress(){ return getIntXP() % INT_XP_LVL; }
+
+function buyIntXP(n){
+  if (!magicUnlocked()){ say('Интеллект качается только с ранга «Профессионал».'); return false; }
+  const cost = n * INT_XP_BUY;
+  if (money() < cost){ say(`Нужно ${cost} монет — не хватает.`); return false; }
+  setMoney(money() - cost);
+  setIntXP(getIntXP() + n);
+  say(`+${n} XP интеллекта (−${cost} монет).`);
+  updateMagicHUD();
+  return true;
+}
+
+function buyIntMax(){
+  const n = Math.floor(money() / INT_XP_BUY);
+  if (n <= 0){ say(`Нужно хотя бы ${INT_XP_BUY} монет.`); return; }
+  buyIntXP(n);
+}
+
+function resetInt(){
+  const xp = getIntXP();
+  if (xp === 0){ say('Сбрасывать нечего.'); return; }
+  setIntXP(0);
+  setMoney(money() + xp * INT_XP_SELL);
+  say(`Интеллект сброшен. Возврат: ${xp*INT_XP_SELL} монет.`);
+  updateMagicHUD();
+}
+
+/* ===================== МАГИЧЕСКИЙ УРОВЕНЬ ===================== */
+function getMagicState(){
+  let m = (store.get(MKEY_MAG) || [])[0];
+  if (!m || typeof m !== 'object') m = { magicLevel:0, enchantedIds:[], ranksEarned:[] };
+  if (!Array.isArray(m.enchantedIds)) m.enchantedIds = [];
+  if (!Array.isArray(m.ranksEarned)) m.ranksEarned = [];
+  return m;
+}
+function setMagicState(m){ store.set(MKEY_MAG, [m]); }
+function magicLevel(){ return getMagicState().magicLevel; }
+function enchantedCount(){ return getMagicState().enchantedIds.length; }
+
+function requiredIntForMagic(lvl){ return lvl <= 0 ? 10 : INT_PER_MAGIC * lvl; }
+/* Уровень магии, по которому открываются круги и слоты. int нужен только чтобы ПОДНЯТЬ уровень (5 × N) и как минимум 10 для зачарования — набранный уровень не отбирается. */
+function effMagicLevel(){ return magicLevel(); }
+function magicUsable(){ return intLevel() >= requiredIntForMagic(0); }
+/* Сколько чар (кругов) можно наложить на одно оружие */
+function unlockedCircleCount(){
+  const ml = effMagicLevel();
+  return Math.min(GEN_TOTAL, 2 * ml) + Object.values(CIRCLES).filter(c => c.minMagic <= ml).length;
+}
+function maxCircles(){
+  const byThird = Math.round(unlockedCircleCount() / 3);          // 1/3 от всех открытых кругов
+  const byInt   = Math.max(0, Math.floor((intLevel() - INT_CAP) / SLOT_PER_INT_OVER));
+  return Math.max(SLOT_BASE, byThird) + byInt;
+}
+
+function canLevelUpMagic(){
+  if (!magicUnlocked()) return false;
+  if (magicLevel() >= MAGIC_MAX) return false;
+  return intLevel() >= requiredIntForMagic(magicLevel() + 1);
+}
+function levelUpMagic(){
+  if (!canLevelUpMagic()){
+    if (magicLevel() >= MAGIC_MAX) say('Магия уже на максимальном уровне.');
+    else say(`Для ${magicLevel()+1}-го уровня магии нужен int ${requiredIntForMagic(magicLevel()+1)}.`);
+    return;
+  }
+  const m = getMagicState();
+  m.magicLevel++;
+  setMagicState(m);
+  say(`Магия поднята до уровня ${m.magicLevel}.`);
+  updateMagicHUD();
+}
+function levelUpMagicMax(){
+  if (!canLevelUpMagic()){ levelUpMagic(); return; }
+  const m = getMagicState(), from = m.magicLevel;
+  m.magicLevel = Math.min(MAGIC_MAX, Math.floor(intLevel() / INT_PER_MAGIC));
+  setMagicState(m);
+  say(`Магия поднята: ${from} → ${m.magicLevel}.`);
+  updateMagicHUD();
+}
+
+/* ===================== МАГИЧЕСКИЕ ЗВАНИЯ ===================== */
+function currentMagicRank(){
+  const n = magicRankCount();
+  const m = getMagicState();
+  for (let i = 0; i < n; i++){
+    const r = MAGIC_RANKS[i];
+    if (!m.ranksEarned.includes(r.key)){
+      m.ranksEarned.push(r.key);
+      setMagicState(m);
+      say(`✨ Новое магическое звание: ${r.name}!`);
+    }
+  }
+  return n ? MAGIC_RANKS[n-1] : null;
+}
+
+/* ===================== ЗАЧАРОВАНИЕ ===================== */
+function enchCirclesText(ids){
+  const n = ids.map(id => (circleById(id) || {name:id}).name);
+  return n.length > 6 ? n.slice(0, 6).join(' + ') + ` + ещё ${n.length - 6}` : n.join(' + ');
+}
+
+function computeEnchantment(circleIds){
+  const uniq = [...new Set(circleIds)];
+  const slots = maxCircles();
+  if (uniq.length < 1) return { error:'Выберите хотя бы один круг' };
+  if (uniq.length > slots) return { error:`Не более ${slots} кругов (слотов чар: ${slots})` };
+  const circles = uniq.map(circleById);
+  if (circles.some(c => !c)) return { error:'Неизвестный круг' };
+
+  const bases = circles.filter(c => c.base);
+  if (bases.length === 0) return { error:'Нужен хотя бы один стихийный круг' };
+
+  const minMagicNeeded = Math.max(...circles.map(c => c.minMagic));
+  if (minMagicNeeded > effMagicLevel())
+    return { error:`Требуется магия уровня ${minMagicNeeded}` };
+
+  let priceMult = 1, cost = 0, power = 0;
+  for (const c of circles){ priceMult += c.add; cost += c.cost; power += c.pw; }
+
+  const baseIds = [...new Set(bases.map(b => b.base))].sort();
+  const combos = [];
+  for (let i = 0; i < baseIds.length; i++)
+    for (let j = i+1; j < baseIds.length; j++){
+      const k = baseIds[i] + '+' + baseIds[j];
+      if (COMBOS[k]){ combos.push(COMBOS[k]); priceMult += COMBOS[k].bonus; }
+    }
+
+  // сильнейший круг в каждом семействе
+  const best = new Map();
+  for (const c of circles){ const b = best.get(c.fam); if (!b || c.pw > b.pw) best.set(c.fam, c); }
+  const bestList = [...best.values()].sort((a,b) => b.pw - a.pw);
+  const short = c => c.name.replace(/^Круг /, '');
+  const cut = (arr, n) => arr.length > n ? arr.slice(0, n).join(', ') + ` и ещё ${arr.length - n}` : arr.join(', ');
+  const elems = bestList.filter(c => c.base).map(short);
+  const mods  = bestList.filter(c => c.modifier).map(short);
+
+  const effectParts = [];
+  if (combos.length) effectParts.push(cut(combos.map(c => `${c.name}: ${c.effect}`), 4));
+  effectParts.push('Стихии: ' + cut(elems, 6));
+  if (mods.length) effectParts.push('Модификаторы: ' + cut(mods, 6));
+  effectParts.push(`Мощность чар: +${power * 10}%`);
+
+  return {
+    circles: uniq,
+    combos: combos.map(c => c.name),
+    priceMultiplier: +priceMult.toFixed(2),
+    reqMagicLevel: minMagicNeeded,
+    reqInt: requiredIntForMagic(minMagicNeeded),
+    effectText: effectParts.join(' · '),
+    lines: bestList.map(c => `${c.name}: ${c.effect}`),
+    cost: Math.round(cost)
+  };
+}
+
+function applyEnchantment(weaponId, circleIds){
+  if (!magicUnlocked()){ say('Магия откроется после ранга «Профессионал».'); return false; }
+  if (!magicUsable()){ say('Интеллект слишком низок для текущего уровня магии.'); return false; }
+
+  const calc = computeEnchantment(circleIds);
+  if (calc.error){ say('Ошибка зачарования: ' + calc.error); return false; }
+  if (money() < calc.cost){ say(`Зачарование стоит ${calc.cost} монет — не хватает.`); return false; }
+
+  const swords = store.get(SKEY);
+  const w = swords.find(s => s.id === weaponId);
+  if (!w){ say('Оружие не найдено.'); return false; }
+
+  if (w.enchant){
+    w.price = Math.round(w.price / w.enchant.priceMultiplier);
+  }
+
+  setMoney(money() - calc.cost);
+  const { lines:_ln, ...calcSave } = calc;
+  w.enchant = { ...calcSave, cost: undefined, appliedAt: Date.now() };
+  w.price = Math.round(w.price * calc.priceMultiplier);
+  w.enchanted = true;
+
+  const m = getMagicState();
+  if (!m.enchantedIds.includes(weaponId)) m.enchantedIds.push(weaponId);
+  setMagicState(m);
+
+  store.set(SKEY, swords);
+  currentMagicRank();
+  updateMagicHUD();
+  say(`✨ Оружие зачаровано. Множитель цены ×${calc.priceMultiplier}.`);
+  return true;
+}
+
+/* ===================== HUD МАГИИ И РАНГОВ ===================== */
+function updateMagicHUD(){
+  // --- Ранг кузнеца ---
+  const st = getStats();
+  const idx = mainRankIndex(st);
+  const r = MAIN_RANKS[idx];
+  const next = MAIN_RANKS[idx + 1];
+  if (st.rankSeen < 0){ st.rankSeen = idx; setStats(st); }
+  else if (idx > st.rankSeen){
+    st.rankSeen = idx; setStats(st);
+    say(`🏅 Новый ранг кузнеца: ${r.name}!`);
+  }
+  const fmt = n => Math.round(n).toLocaleString('ru');
+  $('mrMain').textContent    = r.name;
+  $('mrWeapons').textContent = fmt(st.crafted);
+  if (next){
+    const fr = next.reqs.map(q => Math.min(1, q[1](st) / q[2]));
+    const doneN = fr.filter(x => x >= 1).length;
+    $('mrBar').style.width  = (fr.reduce((a,b)=>a+b,0) / fr.length * 100) + '%';
+    $('mrNext').textContent = `→ ${next.name}: выполнено ${doneN}/${next.reqs.length} условий`;
+  } else {
+    $('mrBar').style.width  = '100%';
+    $('mrNext').textContent = 'Максимум достигнут';
+  }
+  // Список рангов по категориям (раскрывается по клику)
+  const listEl = $('mrList');
+  if (listEl){
+    const first = !listEl.children.length;
+    const open = new Set([...listEl.querySelectorAll('details[open]')].map(d => +d.dataset.i));
+    const unlockedM = magicUnlocked(), mN = magicRankCount();
+    const reqLines = (reqs, get) => reqs.length
+      ? reqs.map(q=>{
+          const v = Math.min(get(q), q[2]), ok = v >= q[2];
+          return `<div class="row" style="padding:1px 0"><span style="color:${ok?'var(--ok)':'var(--dim)'}">${ok?'✔':'•'} ${q[0]}</span><span class="dim">${fmt(v)} / ${fmt(q[2])}</span></div>`;
+        }).join('')
+      : '<div class="dim">Выдаётся с начала игры</div>';
+    const item = (i, got, name, reqs, get, isOpen) =>
+      `<details data-i="${i}"${isOpen?' open':''} style="padding:1px 0"><summary style="cursor:pointer;color:${got?'var(--ok)':'var(--dim)'}">${got?'✅':'⬜'} ${name}</summary><div style="margin:2px 0 6px 18px">${reqLines(reqs, get)}</div></details>`;
+    const head = (t, note) =>
+      `<div style="margin:10px 0 3px;font:700 11px 'Segoe UI',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)">${t}${note?` <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:400">${note}</span>`:''}</div>`;
+    const cats = [
+      {t:'Основные ранги', n:'1–10', from:0,  to:9},
+      {t:'Запредельные звания', n:'после «Легендарного кузнеца»', from:10, to:15},
+      {t:'Невообразимые звания', n:'после «Из грязи в Князи»', from:16, to:18}
+    ];
+    let html = '';
+    for (const c of cats){
+      html += head(c.t, c.n);
+      for (let i = c.from; i <= c.to; i++){
+        const x = MAIN_RANKS[i];
+        html += item(i, i <= idx, x.name, x.reqs, q => q[1](st), first ? i === idx + 1 : open.has(i));
+      }
+    }
+    html += head('✨ Магическая ветка', unlockedM ? 'строго по очереди' : '🔒 откроется с ранга «Профессионал»');
+    MAGIC_RANKS.forEach((x,i)=>{
+      html += item(100+i, i < mN, x.name, x.reqs, q => q[1](), open.has(100+i));
+    });
+    listEl.innerHTML = html;
+  }
+
+  // --- Магия ---
+  const unlocked = magicUnlocked();
+  $('magicSection').hidden = !unlocked;
+  if (!unlocked) return;
+
+  const ml = magicLevel();
+  $('intLvl').textContent   = fmt(intLevel());
+  $('intXP').textContent    = `${intProgress()} / ${INT_XP_LVL} XP`;
+  $('intTotal').textContent = `${fmt(getIntXP())} XP всего`;
+  $('intBar').style.width   = (intProgress() / INT_XP_LVL * 100) + '%';
+
+  $('mgLvl').textContent = `${fmt(ml)} / ${fmt(MAGIC_MAX)}`;
+  $('mgNeed').textContent = ml >= MAGIC_MAX
+    ? 'максимум — дальше слоты чар растут от int'
+    : `→ lvl ${fmt(ml+1)}: нужен int ${fmt(requiredIntForMagic(ml + 1))}`;
+  $('mgUpBtn').disabled  = !canLevelUpMagic();
+  $('mgMaxBtn').disabled = !canLevelUpMagic();
+  const eff = effMagicLevel();
+  $('mgUsable').textContent = !magicUsable() ? '⛔ Не хватает int'
+    : eff < ml ? `⚠ Действует только до ур. ${fmt(eff)} — не хватает int (нужно ${fmt(requiredIntForMagic(ml))})`
+    : '✅ Магия активна';
+  $('mgUsable').style.color = !magicUsable() ? 'var(--bad)' : eff < ml ? '#d2a21a' : 'var(--ok)';
+  $('mgSlots').textContent  = fmt(maxCircles());
+  $('mgSpells').textContent = fmt(unlockedCircleCount());
+
+  const mCnt = magicRankCount();
+  const cur = currentMagicRank();
+  $('mgRank').textContent = cur ? cur.name : '—';
+  const nxtR = MAGIC_RANKS[mCnt];
+  $('mgRankRow').innerHTML = nxtR
+    ? `<div class="dim">Следующее: <b>${nxtR.name}</b> — ${nxtR.reqs.map(q => `${q[0]} ${fmt(Math.min(q[1](), q[2]))}/${fmt(q[2])}`).join(' · ')}</div>`
+    : '<div class="dim">Все магические звания получены</div>';
+}
+
+
+/* ===================== ЗВУК ===================== */
+let AC, mute = false;
+const ac = () => AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+function tone(f,d,type='triangle',v=.25){
+  if(mute) return;
+  try{
+    const a=ac(), o=a.createOscillator(), g=a.createGain(), t=a.currentTime;
+    o.type=type; o.frequency.setValueAtTime(f,t);
+    o.frequency.exponentialRampToValueAtTime(f*.6, t+d);
+    g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001, t+d);
+    o.connect(g).connect(a.destination); o.start(); o.stop(t+d);
+  }catch(e){}
+}
+function hiss(d){
+  if(mute) return;
+  try{
+    const a=ac(), n=a.sampleRate*d, b=a.createBuffer(1,n,a.sampleRate), c=b.getChannelData(0);
+    for(let i=0;i<n;i++) c[i]=(Math.random()*2-1)*(1-i/n);
+    const s=a.createBufferSource(), g=a.createGain();
+    s.buffer=b; g.gain.value=.12; s.connect(g).connect(a.destination); s.start();
+  }catch(e){}
+}
+
+/* ===================== СЕТКА / ПЕРИМЕТР ===================== */
+const perim = (C,R) => {
+  const o=[];
+  for(let c=0;c<C;c++) o.push(c);
+  for(let r=1;r<R;r++) o.push(r*C+C-1);
+  for(let c=C-2;c>=0;c--) o.push((R-1)*C+c);
+  for(let r=R-2;r>0;r--) o.push(r*C);
+  return o;
+};
+
+/* ===================== ЗАГОТОВКА ===================== */
+class Billet {
+  constructor(mmW, mmH, id){
+    this.s = W/1800;
+    this.mat = MATS[id];
+    this.matId = id;
+    const w = mmW*this.s, h = mmH*this.s;
+    this.cols = clamp(Math.round(w/14)+1, 6, 32);
+    this.rows = clamp(Math.round(h/14)+1, 4, 24);
+    const a = anvilR(), x0 = a.x+a.w/2-w/2, y0 = a.y-h-60;
+    this.p = [];
+    for(let r=0;r<this.rows;r++) for(let c=0;c<this.cols;c++){
+      const x = x0 + c*w/(this.cols-1), y = y0 + r*h/(this.rows-1);
+      this.p.push({x,y,px:x,py:y,dev:0});
+    }
+    this.per = perim(this.cols, this.rows);
+    this.links = [];
+    const L = (i,j) => this.links.push([i,j,0]);
+    for(let r=0;r<this.rows;r++) for(let c=0;c<this.cols;c++){
+      const i = r*this.cols+c;
+      if(c<this.cols-1) L(i,i+1);
+      if(r<this.rows-1) L(i,i+this.cols);
+      if(c<this.cols-1 && r<this.rows-1){ L(i,i+this.cols+1); L(i+1,i+this.cols); }
+    }
+    this.setRest();
+    this.h0 = h;
+    Object.assign(this,{T:20, burn:0, scale:0, hard:0, cracks:[], rough:0, flipped:false, locked:false, pinned:false, stamp:null, partsMats:null});
+  }
+
+  setRest(){
+    this.base = (this.base||0) + (this.locked ? this.lockTh : (this.th||0));
+    this.th = 0; this.lockTh = 0;
+    const P = this.p, n = P.length;
+    let cx=0, cy=0;
+    for(const p of P){ cx+=p.x; cy+=p.y; }
+    cx/=n; cy/=n;
+    this.q = P.map(p => [p.x-cx, p.y-cy]);
+  }
+
+  angle(){
+    let a = (this.base||0) + (this.locked ? this.lockTh : (this.th||0));
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    return a*180/Math.PI;
+  }
+
+  rotate(a){
+    const P=this.p, n=P.length;
+    let cx=0, cy=0;
+    for(const p of P){ cx+=p.x; cy+=p.y; }
+    cx/=n; cy/=n;
+    const co=Math.cos(a), si=Math.sin(a);
+    for(const p of P){
+      let x=p.x-cx, y=p.y-cy;
+      p.x=cx+x*co-y*si; p.y=cy+x*si+y*co;
+      x=p.px-cx; y=p.py-cy;
+      p.px=cx+x*co-y*si; p.py=cy+x*si+y*co;
+    }
+    this.th=(this.th||0)+a;
+    this.move(0,0);
+  }
+
+  toggleLock(){ this.locked=!this.locked; if(this.locked) this.lockTh=this.th||0; }
+  togglePin(){ this.pinned=!this.pinned; }
+
+  match(s){
+    const P=this.p, Q=this.q, n=P.length;
+    let cx=0, cy=0;
+    for(const p of P){ cx+=p.x; cy+=p.y; }
+    cx/=n; cy/=n;
+    let a=0, b=0;
+    for(let i=0;i<n;i++){
+      const x=P[i].x-cx, y=P[i].y-cy;
+      a += x*Q[i][0]+y*Q[i][1];
+      b += y*Q[i][0]-x*Q[i][1];
+    }
+    if(this.pinned){ this.th=0; return; }
+    this.th = Math.atan2(b,a);
+    const th = this.locked ? this.lockTh : this.th;
+    const co=Math.cos(th), si=Math.sin(th);
+    for(let i=0;i<n;i++){
+      const gx = cx+co*Q[i][0]-si*Q[i][1];
+      const gy = cy+si*Q[i][0]+co*Q[i][1];
+      P[i].x += (gx-P[i].x)*s;
+      P[i].y += (gy-P[i].y)*s;
+    }
+  }
+
+  bounds(){
+    let a=1e9,b=-1e9,c=1e9,d=-1e9;
+    for(const p of this.p){
+      if(p.x<a)a=p.x; if(p.x>b)b=p.x;
+      if(p.y<c)c=p.y; if(p.y>d)d=p.y;
+    }
+    return {x:a,y:c,w:b-a,h:d-c};
+  }
+
+  shift(dx,dy){ for(const p of this.p){ p.x+=dx; p.px+=dx; p.y+=dy; p.py+=dy; } }
+
+  move(dx,dy){
+    if(this.pinned) return;
+    const b=this.bounds();
+    dx = clamp(dx, 4-b.x, W-4-(b.x+b.w));
+    dy = clamp(dy, 4-b.y, FLOOR()-(b.y+b.h));
+    this.shift(dx,dy);
+  }
+
+  flip(){
+    const b=this.bounds(), c2=2*(b.y+b.h/2), C=this.cols, R=this.rows, old=this.p;
+    for(const p of old){ p.y=c2-p.y; p.py=c2-p.py; }
+    this.p=[];
+    for(let r=0;r<R;r++) for(let c=0;c<C;c++) this.p.push(old[(R-1-r)*C+c]);
+    this.cracks=[];
+    this.flipped=!this.flipped;
+    if(this.stamp) this.stamp.y = 1-this.stamp.y;
+    this.setRest();
+  }
+
+  step(){
+    const a=anvilR(), fl=FLOOR();
+    this.touch=0;
+    if(this.pinned){
+      // Полная фиксация: обнуляем инерцию
+      for(const p of this.p){ p.px=p.x; p.py=p.y; }
+      return;
+    }
+    for(const p of this.p){
+      const vx=(p.x-p.px)*.995, vy=(p.y-p.py)*.995;
+      p.px=p.x; p.py=p.y;
+      p.x+=vx; p.y+=vy+.67;
+    }
+    for(let k=0;k<12;k++){
+      this.match(.9);
+      for(const p of this.p){
+        p.x=clamp(p.x,4,W-4);
+        if(p.y<4) p.y=4;
+        const onA = p.x>a.x-10 && p.x<a.x+a.w+10;
+        const top = onA ? a.y : fl;
+        if(p.y>top){ p.y=top; p.px+=(p.x-p.px)*.35; if(onA) this.touch++; }
+      }
+    }
+  }
+
+  thermo(dt){
+    const f=forgeR(), b=this.bounds(), cx=b.x+b.w/2, cy=b.y+b.h/2, m=this.mat;
+    const heatRate = m.heat/100;
+    const sizeFactor = clamp(110/(b.h/this.s),.5,1.6);
+    const bellowsFactor = furnace.bellows ? 1.5 : 1;
+    if(cx>f.x && cx<f.x+f.w && cy>f.y && cy<f.y+f.h)
+      this.T += (fireT()-this.T) * heatRate * sizeFactor * bellowsFactor * dt;
+    this.T -= (this.T-20)*(.004 + Math.pow(this.T/1000,3)*.018) * clamp(100/(b.h/this.s),.35,1.4) * dt;
+    if(this.quenching){
+      const env = this.quenchEnv || 'water';
+      const rate = env==='oil' ? 1.8 : 3.2;
+      this.T -= (this.T-25)*rate*dt;
+      if(Math.random()<.6) puff(b.x+Math.random()*b.w, b.y);
+      if(this.T<60) this.finishQuench();
+    }
+    this.T = Math.min(this.T, m.maxT+60);
+    if(this.T>m.maxT){
+      this.burn = Math.min(100, this.burn+5*dt);
+      if(Math.random()<.5) spark(b.x+Math.random()*b.w, b.y+Math.random()*b.h, '#fff', 1.4);
+    }
+    if(this.wrap && this.T>220) this.wrap=0;
+    if(this.T>650){ this.scale=Math.min(1,this.scale+.03*dt); this.hard=0; }
+    if(this.T>900 && Math.random()<.04) spark(b.x+Math.random()*b.w, b.y, '#ffb347', .7);
+  }
+
+  lap(r,c){
+    const C=this.cols, R=this.rows, P=this.p[r*C+c];
+    let ex=0, ey=0;
+    if(c>0 && c<C-1){
+      const A=this.p[r*C+c-1], B=this.p[r*C+c+1];
+      ex+=(A.x+B.x)/2-P.x; ey+=(A.y+B.y)/2-P.y;
+    }
+    if(r>0 && r<R-1){
+      const A=this.p[(r-1)*C+c], B=this.p[(r+1)*C+c];
+      ex+=(A.x+B.x)/2-P.x; ey+=(A.y+B.y)/2-P.y;
+    }
+    return [ex,ey];
+  }
+
+  measure(){
+    let s=0;
+    for(let r=0;r<this.rows;r++) for(let c=0;c<this.cols;c++){
+      const [ex,ey]=this.lap(r,c);
+      const d=Math.hypot(ex,ey);
+      this.p[r*this.cols+c].dev=d;
+      s+=d;
+    }
+    this.rough = clamp(s/this.p.length/this.s*12, 0, 100);
+  }
+
+  relax(cx,cy,R,k,inner){
+    const off=[];
+    for(let r=0;r<this.rows;r++) for(let c=0;c<this.cols;c++){
+      if(inner && (r===0||c===0||r===this.rows-1||c===this.cols-1)) continue;
+      const p=this.p[r*this.cols+c], d=Math.hypot(p.x-cx,p.y-cy);
+      if(d<R){
+        const w=(1-d/R)*k, e=this.lap(r,c);
+        off.push([p, e[0]*w, e[1]*w]);
+      }
+    }
+    for(const [p,x,y] of off){ p.x+=x; p.y+=y; p.px=p.x; p.py=p.y; }
+    this.setRest();
+  }
+
+  file(cx,cy,R,k){
+    const C=this.cols, Rw=this.rows, p=this.p;
+    const at=(r,c)=>p[r*C+c];
+    const wt=q=>Math.max(0,1-Math.hypot(q.x-cx,q.y-cy)/R)*k;
+    const dy=[], dx=[];
+    for(let c=0;c<C;c++){
+      dy[c]=[0,0];
+      if(c>0&&c<C-1){
+        const t=at(0,c), b=at(Rw-1,c);
+        const et=(at(0,c-1).y+at(0,c+1).y)/2 - t.y;
+        const eb=b.y - (at(Rw-1,c-1).y+at(Rw-1,c+1).y)/2;
+        if(et>0) dy[c][0]=et*wt(t);
+        if(eb>0) dy[c][1]=-eb*wt(b);
+      }
+    }
+    for(let r=0;r<Rw;r++){
+      dx[r]=[0,0];
+      if(r>0&&r<Rw-1){
+        const l=at(r,0), rt=at(r,C-1);
+        const el=(at(r-1,0).x+at(r+1,0).x)/2 - l.x;
+        const er=rt.x - (at(r-1,C-1).x+at(r+1,C-1).x)/2;
+        if(el>0) dx[r][0]=el*wt(l);
+        if(er>0) dx[r][1]=-er*wt(rt);
+      }
+    }
+    for(let r=0;r<Rw;r++) for(let c=0;c<C;c++){
+      const q=at(r,c), tr=r/(Rw-1), tc=c/(C-1);
+      q.y += dy[c][0]*(1-tr) + dy[c][1]*tr;
+      q.x += dx[r][0]*(1-tc) + dx[r][1]*tc;
+      q.px=q.x; q.py=q.y;
+    }
+    this.relax(cx,cy,R,k*.5,true);
+  }
+
+  sharpen(cx,cy,R,k,carve){
+    const C=this.cols, Rw=this.rows, p=this.p, at=(r,c)=>p[r*C+c];
+    const A=at(0,0), B=at(0,C-1);
+    let ux=B.x-A.x, uy=B.y-A.y;
+    const ul=Math.hypot(ux,uy)||1; ux/=ul; uy/=ul;
+    const pu=q=>(q.x-A.x)*ux+(q.y-A.y)*uy;
+    const s=(cx-A.x)*ux+(cy-A.y)*uy;
+    let col=0, bd=1e9;
+    for(let c=0;c<C;c++){ const d=Math.abs(pu(at(0,c))-s); if(d<bd){ bd=d; col=c; } }
+    const fromTop = Math.hypot(cx-at(0,col).x, cy-at(0,col).y) < Math.hypot(cx-at(Rw-1,col).x, cy-at(Rw-1,col).y);
+    const D=[];
+    for(let c=0;c<C;c++){
+      const t0=at(0,c), t1=at(Rw-1,c);
+      const vx=t1.x-t0.x, vy=t1.y-t0.y, th=Math.hypot(vx,vy)||1;
+      const w=Math.max(0,1-Math.abs(pu(t0)-s)/R);
+      D[c]=[ w ? Math.max(0,Math.min(th*.006*k*w, th-this.h0*(carve?.12:.03))) : 0, vx/th, vy/th ];
+    }
+    for(let r=0;r<Rw;r++){
+      const t=r/(Rw-1);
+      for(let c=0;c<C;c++){
+        const q=at(r,c), [d,vx,vy]=D[c];
+        const m = fromTop ? d*(1-t) : -d*t;
+        q.x+=vx*m; q.y+=vy*m; q.px=q.x; q.py=q.y;
+      }
+    }
+    this.setRest();
+  }
+
+  /* Заточка топора: симметричный скос обеих граней на ближнем торце (лезвие).
+     Остальное тело не трогается, поэтому острота зависит только от самого лезвия. */
+  bevel(cx,cy,k){
+    const C=this.cols, Rw=this.rows, p=this.p, at=(r,c)=>p[r*C+c];
+    if(C<4||Rw<2||p.length!==C*Rw) return;
+    const mid=c=>[(at(0,c).x+at(Rw-1,c).x)/2,(at(0,c).y+at(Rw-1,c).y)/2];
+    const m0=mid(0), m1=mid(C-1);
+    const end = Math.hypot(cx-m0[0],cy-m0[1]) <= Math.hypot(cx-m1[0],cy-m1[1]) ? 0 : C-1;
+    const dir = end===0 ? 1 : -1;
+    const N = Math.max(3, Math.round(C*.12));          // длина скоса у края
+    // Скос делается с той грани, к которой ближе курсор; противоположная грань остаётся ровной
+    const eT=at(0,end), eB=at(Rw-1,end);
+    const fromTop = Math.hypot(cx-eT.x,cy-eT.y) < Math.hypot(cx-eB.x,cy-eB.y);
+    const thick = c=>Math.hypot(at(Rw-1,c).x-at(0,c).x, at(Rw-1,c).y-at(0,c).y);
+    const minTh = this.h0*.03;
+    const thN = Math.max(minTh, thick(end+dir*N));            // толщина обуха у основания скоса
+    for(let j=0;j<N;j++){
+      const c=end+dir*j, th=thick(c);
+      const x = j/N, ease = x*x*(3-2*x);                      // плавный (выпуклый) скос без излома у основания
+      const floor = minTh + (thN-minTh)*ease;
+      if(th<=floor) continue;
+      const w=Math.pow(1-j/N,1.3);
+      let f=1-.02*k*w;
+      if(th*f<floor) f=floor/th;
+      const an = fromTop ? at(Rw-1,c) : at(0,c);               // неподвижная грань
+      const mx=an.x, my=an.y;
+      for(let r=0;r<Rw;r++){ const q=at(r,c); q.x=mx+(q.x-mx)*f; q.y=my+(q.y-my)*f; q.px=q.x; q.py=q.y; }
+    }
+    this.setRest();
+  }
+
+  strike(cx,cy,w,flat){
+    const C=this.cols, R=this.rows;
+    let col=0, bd=1e9;
+    for(let c=0;c<C;c++){ const d=Math.abs(this.p[c].x-cx); if(d<bd){ bd=d; col=c; } }
+    const top=this.p[col].y, bot=this.p[(R-1)*C+col].y;
+    const guard=clamp(((bot-top)/this.h0-.04)*6, 0, 1);
+    const mall=this.mat.malleability||1, resist=this.mat.resist||1;
+    const k=w*guard*mall/resist;
+    const rad=Math.max(48,110*this.s)*(flat?1.6:1);
+    if(flat){ this.relax(cx,cy,rad,.6*k); this.relax(cx,cy,rad,.6*k); }
+    for(const p of this.p){
+      const d=Math.abs(p.x-cx);
+      if(d<rad){
+        const f=Math.min(1,(1-d/rad)*2.2)*k;
+        const j=this.s*.8*f*(flat?.2:1);
+        const c=(flat?.08:.28)*f;
+        const sx=.85*c/(1-c);
+        p.y += (bot-p.y)*c;
+        p.x += (p.x-cx)*sx;
+        p.x += (Math.random()-.5)*2*j;
+        p.y += (Math.random()-.5)*2*j;
+        p.px=p.x; p.py=p.y;
+      }
+    }
+    this.setRest();
+    this.scale*=.88;
+    return guard;
+  }
+
+  cutInfo(X){
+    const C=this.cols, R=this.rows, p=this.p;
+    const ax=(p[C-1].x-p[0].x)+(p[R*C-1].x-p[(R-1)*C].x);
+    const ay=(p[(R-1)*C].x-p[0].x)+(p[R*C-1].x-p[C-1].x);
+    const colsAxis=Math.abs(ax)>=Math.abs(ay);
+    const n=colsAxis?C:R, J=colsAxis?R:C;
+    const rev=(colsAxis?ax:ay)<0;
+    const lines=[], cuts=[];
+    for(let j=0;j<J;j++){
+      const L=[];
+      for(let m=0;m<n;m++) L.push(colsAxis?p[j*C+m]:p[m*C+j]);
+      if(rev) L.reverse();
+      lines.push(L);
+    }
+    for(const L of lines){
+      let i=-1;
+      for(let m=0;m<n-1;m++){ if(L[m].x<=X && L[m+1].x>X){ i=m; break; } }
+      if(i<0) return null;
+      const a=L[i], b=L[i+1], t=(X-a.x)/((b.x-a.x)||1);
+      cuts.push({i, pt:{x:X, y:a.y+(b.y-a.y)*t}});
+    }
+    const mid=J>>1, L=lines[mid], c=cuts[mid];
+    const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    let lenL=d(L[c.i],c.pt), lenR=d(c.pt,L[c.i+1]);
+    for(let m=0;m<c.i;m++) lenL+=d(L[m],L[m+1]);
+    for(let m=c.i+1;m<n-1;m++) lenR+=d(L[m],L[m+1]);
+    if(lenL<10||lenR<10) return null;
+    return {lines, cuts, n, J, colsAxis, rev, lenL, lenR, edge:cuts.map(q=>q.pt)};
+  }
+
+  split(ci){
+    const {lines, cuts, n, J, colsAxis, rev}=ci;
+    const g=7, tot=ci.lenL+ci.lenR, F=ci.lenL/tot;
+    const kL=clamp(Math.round((n-1)*F)+1,2,n);
+    const kR=clamp(Math.round((n-1)*(1-F))+1,2,n);
+    const C0=this.cols;
+    const rs=(pts,k,dx)=>{
+      const cum=[0];
+      for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x, pts[i].y-pts[i-1].y));
+      const T=cum[cum.length-1]||1, o=[];
+      let s=0;
+      for(let q=0;q<k;q++){
+        const tg=T*q/(k-1);
+        while(s<pts.length-2 && cum[s+1]<tg) s++;
+        const t=clamp((tg-cum[s])/((cum[s+1]-cum[s])||1),0,1);
+        const a=pts[s], b=pts[s+1];
+        o.push({x:a.x+(b.x-a.x)*t+dx, y:a.y+(b.y-a.y)*t});
+      }
+      return o;
+    };
+    const Ls=[], Rs=[];
+    lines.forEach((L,j)=>{
+      const c=cuts[j];
+      Ls.push(rs([...L.slice(0,c.i+1), c.pt], kL, -g));
+      Rs.push(rs([c.pt, ...L.slice(c.i+1)], kR, g));
+    });
+    const cm=(left,k)=>ix=>{
+      const j=colsAxis?Math.floor(ix/C0):ix%C0;
+      const m0=colsAxis?ix%C0:Math.floor(ix/C0);
+      const m=rev?n-1-m0:m0;
+      const f=m/(n-1);
+      let mm=-1;
+      if(left && f<F) mm=Math.round(f/F*(k-1));
+      if(!left && f>F) mm=Math.round((f-F)/(1-F)*(k-1));
+      return mm<0 ? -1 : (colsAxis ? j*k+mm : mm*J+j);
+    };
+    return [
+      this.piece(Ls,kL,colsAxis,J,cm(true,kL)),
+      this.piece(Rs,kR,colsAxis,J,cm(false,kR))
+    ];
+  }
+
+  piece(L,k,colsAxis,J,cmap){
+    const n=new Billet(40,28,this.matId);
+    Object.assign(n,{s:this.s, mat:this.mat, cols:colsAxis?k:J, rows:colsAxis?J:k, links:[], h0:this.h0, base:this.base, th:this.th, locked:false, lockTh:0, pinned:false});
+    const pts=[];
+    for(let j=0;j<J;j++) for(let m=0;m<k;m++){
+      const q=L[j][m];
+      pts[colsAxis ? j*k+m : m*J+j] = {x:q.x, y:q.y, px:q.x, py:q.y, dev:0};
+    }
+    n.p=pts;
+    n.per=perim(n.cols, n.rows);
+    for(const key of ['T','burn','scale','hard','rough','flipped','wrap']) n[key]=this[key];
+    n.stamp = this.stamp ? {...this.stamp} : null;
+    n.partsMats = this.partsMats ? [...this.partsMats] : null;
+    n.cracks = this.cracks.filter(cr=>cr.every(ix=>cmap(ix)>=0)).map(cr=>cr.map(cmap));
+    n.setRest();
+    return n;
+  }
+
+  quench(){
+    this.quenching=true;
+    this.quenchEnv=$('quenchSel').value;
+    this.q0=this.T;
+    hiss(1.4);
+    say('Закалка в '+(this.quenchEnv==='oil'?'масле':'воде')+'…');
+  }
+
+  finishQuench(){
+    this.quenching=false;
+    const m=this.mat, f=this.q0, env=this.quenchEnv||'water';
+    if(m.quench){
+      const lo=m.quench[0], hi=m.quench[1], extra=env==='oil'?90:110;
+      if(f>=lo && f<=hi+extra){
+        this.hard = env==='oil'?.85:1;
+        if(!this.qCounted){ this.qCounted=true; bumpStats(s=>{ s.quenched++; }); }
+        say(env==='oil' ? 'Закалка в масле: мягче, но без трещин.' : 'Сталь закалена — твёрдая, звонкая.');
+      } else if(f>hi+extra){
+        this.hard = env==='oil'?.9:1;
+        this.addCrack();
+        say('Перегрел перед закалкой — пошла трещина!');
+      } else {
+        this.hard=.3;
+        say('Остыла раньше времени — закалка слабая.');
+      }
+    } else {
+      say(m.name==='Бронза' ? 'Бронза от воды не твердеет — только отжигается.' : m.name+' почти без углерода: толком не закаляется.');
+    }
+  }
+
+  addCrack(){
+    const C=this.cols, c0=Math.floor(Math.random()*(C-2))+1, cr=[];
+    for(let r=0;r<=Math.floor(this.rows*.7);r++) cr.push(r*C+clamp(c0+(r%2),0,C-1));
+    this.cracks.push(cr);
+  }
+}
+
+/* ===================== КАЧЕСТВО ===================== */
+const quality = b => clamp(100 - b.burn - b.rough*.7 - b.cracks.length*20 + (b.hard>.9?5:0), 0, 100);
+const onAnvil = (b,x) => {
+  const bn=b.bounds(), a=anvilR();
+  return Math.abs(bn.y+bn.h-a.y)<8 && x>a.x-10 && x<a.x+a.w+10;
+};
+
+/* ===================== ЧАСТИЦЫ ===================== */
+function spark(x,y,c,sz=1){ sparks.push({x,y,vx:(Math.random()-.5)*260,vy:-Math.random()*260-40,life:1,c,sz}); }
+function puff(x,y){ steam.push({x,y,vx:(Math.random()-.5)*20,vy:-30-Math.random()*40,life:1,r:6+Math.random()*8}); }
+
+/* Точка внутри многоугольника (ray casting) */
+function pointInPoly(px, py, poly){
+  let inside = false;
+  for(let i=0, j=poly.length-1; i<poly.length; j=i++){
+    const xi=poly[i].x, yi=poly[i].y, xj=poly[j].x, yj=poly[j].y;
+    const dy = (yj-yi) || 1e-9;
+    if(((yi>py)!==(yj>py)) && (px < (xj-xi)*(py-yi)/dy + xi)) inside = !inside;
+  }
+  return inside;
+}
+/* Расстояние от точки до отрезка */
+function distToSeg(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay;
+  const len2 = dx*dx+dy*dy || 1;
+  let t = ((px-ax)*dx+(py-ay)*dy)/len2;
+  t = t<0?0:t>1?1:t;
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+
+/* Попадание только внутрь фактического контура заготовки */
+function pick(x,y){
+  for(let i=billets.length-1;i>=0;i--){
+    const b=billets[i];
+    const poly=b.per.map(idx=>b.p[idx]);
+    if(poly.length>=3 && pointInPoly(x,y,poly)) return b;
+  }
+  return null;
+}
+
+/* ===================== ИГРОВОЕ СОСТОЯНИЕ ===================== */
+const cv=$('cv'), ctx=cv.getContext('2d');
+let W=0, H=0, billets=[], cur=null, held=null, tool='hammer', down=false, shake=0, hammerAnim=null, frame=0, acc=0;
+const mouse={x:0,y:0,in:false}, sparks=[], steam=[];
+const furnace={fuel:100, fire:.35, bellows:false};
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if(IS_TOUCH) document.body.classList.add('touch');
+const DEF = IS_TOUCH ? 'Горн слева, наковальня справа. Нагрей заготовку и бей (кнопка «Бить»).'
+                     : 'Горн слева, наковальня справа. Нагрей заготовку и бей правой кнопкой.';
+
+function resize(){
+  const d=devicePixelRatio||1;
+  W=cv.clientWidth; H=cv.clientHeight;
+  cv.width=W*d; cv.height=H*d;
+  ctx.setTransform(d,0,0,d,0,0);
+}
+addEventListener('resize',resize);
+const FLOOR=()=>H*.82;
+const forgeR=()=>({x:W*.04, y:H*.30, w:W*.34, h:H*.52});
+const anvilR=()=>({x:W*.50, y:H*.62, w:W*.24, h:H*.10});
+const fireT=()=>furnace.fuel>0 ? 450+furnace.fire*1150 : 120;
+
+let hintTimer;
+function say(t){
+  const h=$('hint');
+  if(IS_TOUCH) t=String(t).replace(/зажатой ЛКМ/g,'зажатым касанием').replace(/зажми ЛКМ/g,'зажми палец').replace(/правой кнопкой/g,'в режиме «Бить»').replace(/ПКМ/g,'в режиме «Бить»').replace(/ЛКМ/g,'касанием');
+  h.textContent=t;
+  clearTimeout(hintTimer);
+  hintTimer=setTimeout(()=>h.textContent=DEF, 3200);
+}
+
+/* ===================== СПАВН ===================== */
+function spawn(){
+  if(billets.length>=MAX_BILLETS){ say('Слишком много заготовок — убери лишние (Очистить кузницу).'); return; }
+  const [w,h]=$('sizeSelect').value.split(',').map(Number);
+  const matId=$('matSelect').value;
+  const mat=MATS[matId];
+  const cost=mat.price + (w/100)*2;
+  if(money()<cost){ say(`Не хватает монет! Нужно ${Math.round(cost)}.`); return; }
+  setMoney(money()-cost);
+  cur=new Billet(w,h,matId);
+  billets.push(cur);
+  say(`Заготовка на наковальне (-${Math.round(cost)} монет). Перетащи её в горн.`);
+}
+
+/* ===================== УДАР ===================== */
+function swing(b,x,y){
+  if(tool==='file'||tool==='sharp'||tool==='axe'){ say('Этим инструментом работают зажатой ЛКМ.'); return; }
+  const m=b.mat;
+  cur=b;
+  if(tool==='chisel'||tool==='carve'){ chop(b,x,y); return; }
+  if(tool==='stamp'){ openStamp(b,x,y); return; }
+  if(tool==='weld'){ tryWeld(b,x,y); return; }
+  hammerAnim={x,y,t:0,flat:tool==='flat'};
+  if(b.quenching) return;
+  if(m.wood){ say('Дерево не куют — режь его резцом (5).'); tone(220,.1,'square',.08); return; }
+  if(b.hard>.5 && Math.random()<.3){
+    b.addCrack(); b.hard=.5;
+    say('Закалённый металл хрупок — ударил и он треснул!');
+    tone(1400,.25,'square',.12); shake=6; return;
+  }
+  if(b.T<m.forge[0]){
+    say('Холодный металл не поддаётся — нагрей в горне.');
+    tone(260,.12,'square',.1);
+    for(let i=0;i<4;i++) spark(x,y,'#888',.6);
+    shake=2; return;
+  }
+  if(!onAnvil(b,x)){
+    say('Клади заготовку на наковальню — на весу не скуёшь.');
+    b.shift(0,6); return;
+  }
+  const w=clamp(.35+(b.T-m.forge[0])/(m.forge[1]-m.forge[0])*.65, .35, 1);
+  if(b.T>m.forge[1]){ b.burn=Math.min(100,b.burn+4); say('Перегрет — металл крошится и портится!'); }
+  if(Math.random()<m.crackRisk*.004*(b.T>m.forge[1]?1.5:1)){
+    b.addCrack();
+    say('Материал капризный — пошла трещина!');
+    tone(900,.2,'square',.1);
+  }
+  const g=b.strike(x,y,w,tool==='flat');
+  b.T-=1.5;
+  if(g<.3) say('Тоньше уже нельзя — металл не выдержит.');
+  else if(tool==='hammer') say('Удар!');
+  for(let i=0;i<18;i++) spark(x,y, Math.random()>.5?'#ffb347':'#ff6a00');
+  shake = tool==='flat'?3:7;
+  tone(850+Math.random()*250,.4,'triangle',.3);
+  tone(170,.15,'square',.12);
+}
+
+/* ===================== СВАРКА (tool=weld) ===================== */
+function tryWeld(b,x,y){
+  // Найти ближайшую вторую заготовку к точке (x,y)
+  const near = billets.filter(o=>o!==b);
+  let best=null, bd=1e9;
+  for(const o of near){
+    const bn=o.bounds();
+    const dx=Math.max(bn.x-x, 0, x-(bn.x+bn.w));
+    const dy=Math.max(bn.y-y, 0, y-(bn.y+bn.h));
+    const d=Math.hypot(dx,dy);
+    if(d<bd){ bd=d; best=o; }
+  }
+  if(!best || bd>24){ say('Сварка: рядом нет второй заготовки. Положи их вплотную друг к другу.'); return; }
+  weldBillets(b,best,x,y);
+}
+
+function weldBillets(b1,b2,x,y){
+  if(b1.mat.wood || b2.mat.wood){ say('Дерево не сваривают — только металл.'); return; }
+  const hot1=b1.T>=b1.mat.forge[0], hot2=b2.T>=b2.mat.forge[0];
+  if(!hot1 && !hot2){ say('Хотя бы одна заготовка должна быть нагрета до ковочного жара.'); return; }
+  if(b1.hard>.5 || b2.hard>.5){ say('Закалённая сталь при сварке треснет — отпусти или отожги.'); return; }
+
+  // Объединяем две сетки в ОДНУ прямоугольную (cols × rows): p.length === cols*rows
+  const bb1=b1.bounds(), bb2=b2.bounds();
+  const big = bb1.w*bb1.h >= bb2.w*bb2.h ? b1 : b2;
+  const small = big===b1 ? b2 : b1;
+  const merged = mergeGrids(big, small);
+  if(!merged){ say('Заготовки слишком велики для сварки в одну.'); return; }
+  big.p = merged.p; big.cols = merged.cols; big.rows = merged.rows;
+  big.per = perim(big.cols, big.rows);
+  big.links = [];
+  big.h0 = merged.h0;
+  big.cracks = merged.cracks;
+  // Свойства
+  big.T = Math.max(b1.T, b2.T);
+  big.burn = Math.min(100, (b1.burn+b2.burn)/2);
+  big.scale = Math.max(b1.scale, b2.scale);
+  big.wrap = b1.wrap||b2.wrap;
+  big.stamp = big.stamp||small.stamp;
+  big.hard = 0;
+  big.rough = 0;
+  // Композитный материал
+  big.partsMats = [big.matId, small.matId];
+  if(big.matId!==small.matId){
+    big.matName = MATS[big.matId].name+' + '+MATS[small.matId].name;
+  }
+  // Удаляем small
+  const idx=billets.indexOf(small);
+  if(idx>=0) billets.splice(idx,1);
+  // Тряска
+  for(let i=0;i<30;i++) spark(x,y, Math.random()>.5?'#ffb347':'#fff');
+  shake=10;
+  tone(600,.5,'triangle',.3); tone(200,.3,'square',.15);
+  cur=big;
+  say('Сварено: '+ (big.matName||big.mat.name) +'. Композитная заготовка готова.');
+  big.setRest();
+}
+
+/* Сшивка двух сеток в одну прямоугольную. Сетка small приводится к системе осей big
+   (транспонирование/отражение), затем сшивается либо вдоль длины (cols), либо слоями (rows). */
+function gridDirs(b){
+  const C=b.cols, R=b.rows, p=b.p;
+  let ux=0, uy=0, vx=0, vy=0;
+  for(let r=0;r<R;r++){ ux+=p[r*C+C-1].x-p[r*C].x; uy+=p[r*C+C-1].y-p[r*C].y; }
+  for(let c=0;c<C;c++){ vx+=p[(R-1)*C+c].x-p[c].x; vy+=p[(R-1)*C+c].y-p[c].y; }
+  return {u:[ux/R,uy/R], v:[vx/C,vy/C]};
+}
+function mergeGrids(big, small){
+  if(big.p.length!==big.cols*big.rows || small.p.length!==small.cols*small.rows) return null;
+  const dB=gridDirs(big), dS=gridDirs(small);
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+  // Матрица индексов small в осях big: A[r][c] = старый индекс точки
+  const Cs=small.cols, Rs=small.rows;
+  let tr = Math.abs(dot(dS.u,dB.u))+Math.abs(dot(dS.v,dB.v)) < Math.abs(dot(dS.v,dB.u))+Math.abs(dot(dS.u,dB.v));
+  let A=[];
+  if(!tr){ for(let r=0;r<Rs;r++){ A.push([]); for(let c=0;c<Cs;c++) A[r].push(r*Cs+c); } }
+  else   { for(let c=0;c<Cs;c++){ A.push([]); for(let r=0;r<Rs;r++) A[c].push(r*Cs+c); } }
+  const uS = tr?dS.v:dS.u, vS = tr?dS.u:dS.v;
+  if(dot(uS,dB.u)<0) A=A.map(row=>row.slice().reverse());
+  if(dot(vS,dB.v)<0) A=A.slice().reverse();
+  const Cb=big.cols, Rb=big.rows;
+  const B=[]; for(let r=0;r<Rb;r++){ B.push([]); for(let c=0;c<Cb;c++) B[r].push(r*Cb+c); }
+  const Ra=A.length, Ca=A[0].length;
+
+  // Куда присоединять: вдоль длины (cols) или слоем по толщине (rows)
+  const bnB=big.bounds(), bnS=small.bounds();
+  const d=[bnS.x+bnS.w/2-(bnB.x+bnB.w/2), bnS.y+bnS.h/2-(bnB.y+bnB.h/2)];
+  const un=Math.hypot(...dB.u)||1, vn=Math.hypot(...dB.v)||1;
+  const pu=dot(d,dB.u)/un, pv=dot(d,dB.v)/vn;
+  const lenU=(un+Math.hypot(...dS.u))/2||1, lenV=(vn+Math.hypot(...dS.v))/2||1;
+  const alongCols = Math.abs(pu)/lenU >= Math.abs(pv)/lenV;
+
+  const P=(src,i)=>src.p[i];
+  // Сэмплирование сетки (матрицы индексов M над src) в k строк / k столбцов
+  const lerpPt=(a,b,t)=>({x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t});
+  const resRows=(M,src,k)=>{
+    const J=M.length, out=[];
+    for(let r=0;r<k;r++){
+      const t=k>1?r*(J-1)/(k-1):0, j0=Math.floor(t), j1=Math.min(j0+1,J-1), f=t-j0, row=[];
+      for(let c=0;c<M[0].length;c++) row.push(lerpPt(P(src,M[j0][c]),P(src,M[j1][c]),f));
+      out.push(row);
+    }
+    return out;
+  };
+  const resCols=(M,src,k)=>{
+    const J=M.length, n=M[0].length, out=[];
+    for(let r=0;r<J;r++){
+      const row=[];
+      for(let c=0;c<k;c++){
+        const t=k>1?c*(n-1)/(k-1):0, i0=Math.floor(t), i1=Math.min(i0+1,n-1), f=t-i0;
+        row.push(lerpPt(P(src,M[r][i0]),P(src,M[r][i1]),f));
+      }
+      out.push(row);
+    }
+    return out;
+  };
+
+
+  // Вплотную пристыковать вторую сетку к первой: без этого перекрывающиеся заготовки
+  // дают сетку, сложенную саму в себя (заготовка схлопывается в линию).
+  const abut=(g1,g2,byCols)=>{
+    const cen=pts=>({x:pts.reduce((a,q)=>a+q.x,0)/pts.length, y:pts.reduce((a,q)=>a+q.y,0)/pts.length});
+    const nR=g1.length, nC=g1[0].length;
+    const first = byCols ? g1.map(r=>r[0])        : g1[0];
+    const last  = byCols ? g1.map(r=>r[nC-1])     : g1[nR-1];
+    const head2 = byCols ? g2.map(r=>r[0])        : g2[0];
+    const f=cen(first), l=cen(last), h=cen(head2);
+    let ux=l.x-f.x, uy=l.y-f.y; const ul=Math.hypot(ux,uy)||1; ux/=ul; uy/=ul;
+    const n=byCols?nC:nR;
+    const step=Math.max(4, ul/Math.max(1,n-1));
+    const dx=(l.x+ux*step)-h.x, dy=(l.y+uy*step)-h.y;
+    for(const row of g2) for(const q of row){ q.x+=dx; q.y+=dy; }
+  };
+  let first, second, firstSrc, secondSrc, firstM, secondM, grid, C, R, h0;
+  const bigFirst = alongCols ? pu>=0 : pv>=0;   // big идёт первым (слева / сверху)?
+  // «слева/сверху» относительно big: если small лежит в положительную сторону — small второй
+  const f1 = bigFirst ? {M:B,src:big} : {M:A,src:small};
+  const f2 = bigFirst ? {M:A,src:small} : {M:B,src:big};
+  const map1=new Map(), map2=new Map();   // старый индекс -> [r,c] нового грида
+  let Rn, Cn;
+  if(alongCols){
+    Rn=Math.max(f1.M.length, f2.M.length);
+    const g1=resRows(f1.M,f1.src,Rn), g2=resRows(f2.M,f2.src,Rn);
+    abut(g1,g2,true);
+    C=g1[0].length+g2[0].length; R=Rn;
+    grid=g1.map((row,r)=>row.concat(g2[r]));
+    const off=g1[0].length;
+    f1.M.forEach((row,r)=>row.forEach((idx,c)=>map1.set(idx,[Math.round(r*(Rn-1)/Math.max(1,f1.M.length-1)), c])));
+    f2.M.forEach((row,r)=>row.forEach((idx,c)=>map2.set(idx,[Math.round(r*(Rn-1)/Math.max(1,f2.M.length-1)), c+off])));
+    h0=(big.h0+small.h0)/2;
+  } else {
+    Cn=Math.max(f1.M[0].length, f2.M[0].length);
+    const g1=resCols(f1.M,f1.src,Cn), g2=resCols(f2.M,f2.src,Cn);
+    abut(g1,g2,false);
+    C=Cn; R=g1.length+g2.length;
+    grid=g1.concat(g2);
+    const off=g1.length;
+    f1.M.forEach((row,r)=>row.forEach((idx,c)=>map1.set(idx,[r, Math.round(c*(Cn-1)/Math.max(1,f1.M[0].length-1))])));
+    f2.M.forEach((row,r)=>row.forEach((idx,c)=>map2.set(idx,[r+off, Math.round(c*(Cn-1)/Math.max(1,f2.M[0].length-1))])));
+    h0=big.h0+small.h0;
+  }
+  if(C>64 || R>40 || C<2 || R<2) return null;
+  const pts=[];
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++){
+    const q=grid[r][c];
+    pts.push({x:q.x, y:q.y, px:q.x, py:q.y, dev:0});
+  }
+  // Перенос трещин на новую сетку
+  const cracks=[];
+  const mapCrack=(cr,mp)=>{
+    const o=cr.map(i=>{ const rc=mp.get(i); return rc?rc[0]*C+rc[1]:-1; }).filter(i=>i>=0 && i<pts.length);
+    if(o.length) cracks.push([...new Set(o)]);
+  };
+  const mBig = bigFirst?map1:map2, mSmall = bigFirst?map2:map1;
+  big.cracks.forEach(cr=>mapCrack(cr,mBig));
+  small.cracks.forEach(cr=>mapCrack(cr,mSmall));
+  return {p:pts, cols:C, rows:R, h0:Math.max(8,h0), cracks};
+}
+
+// Convex hull (monotone chain) — больше не используется при сварке, оставлен для совместимости
+function convexHullIndexes(pts){
+  const idx=pts.map((p,i)=>i).sort((a,b)=>pts[a].x-pts[b].x||pts[a].y-pts[b].y);
+  const cross=(o,a,b)=>(pts[a].x-pts[o].x)*(pts[b].y-pts[o].y)-(pts[a].y-pts[o].y)*(pts[b].x-pts[o].x);
+  const lower=[];
+  for(const i of idx){
+    while(lower.length>=2 && cross(lower[lower.length-2],lower[lower.length-1],i)<=0) lower.pop();
+    lower.push(i);
+  }
+  const upper=[];
+  for(let k=idx.length-1;k>=0;k--){
+    const i=idx[k];
+    while(upper.length>=2 && cross(upper[upper.length-2],upper[upper.length-1],i)<=0) upper.pop();
+    upper.push(i);
+  }
+  upper.pop(); lower.pop();
+  return lower.concat(upper);
+}
+function perimLoose(pts,hull){
+  // Просто возвращаем hull (индексы в pts)
+  return hull;
+}
+
+/* ===================== СПЛАВЛЕНИЕ В ГОРНЕ ===================== */
+let smeltTimer=0;
+function trySmelt(){
+  const f=forgeR();
+  const inForge = billets.filter(b=>{
+    const bn=b.bounds();
+    const cx=bn.x+bn.w/2, cy=bn.y+bn.h/2;
+    return cx>f.x && cx<f.x+f.w && cy>f.y && cy<f.y+f.h && !b.mat.wood;
+  });
+  if(inForge.length<2){ say('Сплавление: нужно две металлические заготовки в горне.'); return; }
+  if(fireT()<1250){ say('Сплавление: нужен жар не ниже 1250°C (качай меха).'); return; }
+  const [a,b2]=inForge;
+  smeltMetals(a,b2);
+}
+/* ===== Состав сплава: любые металлы со всеми, цепочками (Ti+Au, затем +сталь и т.д.) ===== */
+// Особые рецепты — бонусы к свойствам, когда в сплаве ровно эти два металла (в любой пропорции)
+const SYNERGY = {
+  'gold+titanium': {name:'Титано-золотой сплав', crack:.5,  resist:0,   price:1.5, quench:[800,1000]},
+  'bronze+copper': {name:'Оловянная бронза+',    crack:.8,  resist:.1,  price:1.5},
+  'iron+steel':    {name:'Дамасская сталь',      crack:.85, resist:.15, price:2.5, quench:[780,950]}
+};
+// Состав заготовки в процентах: {matId: доля}. Старые сплавы без состава считаются одним компонентом.
+function compOf(b){
+  const c=b.mat && b.mat.comp;
+  return (c && typeof c==='object') ? c : {[b.matId]:100};
+}
+function billetMass(b){ const bn=b.bounds(); return Math.max(1, bn.w*bn.h); }
+// Сливаем составы двух заготовок с весом по размеру и округляем до целых процентов (сумма = 100)
+function mergeComp(a,b2){
+  const wa=billetMass(a), wb=billetMass(b2), tot=wa+wb, acc={};
+  const ca=compOf(a), cb=compOf(b2);
+  for(const k in ca) acc[k]=(acc[k]||0)+ca[k]*wa/tot;
+  for(const k in cb) acc[k]=(acc[k]||0)+cb[k]*wb/tot;
+  const keys=Object.keys(acc), out={};
+  let used=0;
+  const rem=[];
+  for(const k of keys){ const f=Math.floor(acc[k]); out[k]=f; used+=f; rem.push([k, acc[k]-f]); }
+  rem.sort((x,y)=>y[1]-x[1]);
+  for(let i=0; used<100 && i<rem.length; i++, used++) out[rem[i][0]]++;
+  for(const k of keys) if(out[k]<=0) delete out[k];   // исчезающе малые доли отбрасываем
+  return out;
+}
+// Свойства сплава — взвешенное среднее по составу
+function alloyFromComp(comp){
+  const keys=Object.keys(comp).sort();
+  const n=keys.length;
+  const w=k=>comp[k]/100;
+  const avg=f=>keys.reduce((s,k)=>s+f(MATS[k])*w(k),0);
+  const base=[0,1,2].map(i=>Math.round(avg(m=>m.base[i])));
+  const forge=[Math.round(avg(m=>m.forge[0])), Math.round(avg(m=>m.forge[1]))];
+  let heat=avg(m=>m.heat), malleability=avg(m=>m.malleability), resist=avg(m=>m.resist);
+  let crackRisk=avg(m=>m.crackRisk)+.04*(n-1);
+  let price=avg(m=>m.price)*(1+.1*(n-1));
+  let mult=keys.reduce((s,k)=>s+(MULT[k]||1)*w(k),0)*(1+.1*(n-1));
+  // Закалка: только если закаливаемых компонентов хотя бы половина
+  const qk=keys.filter(k=>MATS[k].quench);
+  const qShare=qk.reduce((s,k)=>s+w(k),0);
+  let quench=null;
+  if(qShare>=.5){
+    quench=[0,1].map(i=>Math.round(qk.reduce((s,k)=>s+MATS[k].quench[i]*w(k),0)/qShare));
+  }
+  // Название: по долям, от большей к меньшей
+  const byShare=[...keys].sort((x,y)=>comp[y]-comp[x]||x.localeCompare(y));
+  let name='Сплав: '+byShare.map(k=>MATS[k].name).join(' + ');
+  const syn=SYNERGY[keys.join('+')];
+  if(syn){
+    name=syn.name; crackRisk*=syn.crack; resist+=syn.resist; price*=syn.price; mult*=1.1;
+    if(syn.quench) quench=syn.quench;
+  }
+  crackRisk=clamp(crackRisk,.02,MAX_CRACK);
+  const maxT=Math.max(Math.round(avg(m=>m.maxT)), forge[1]+50);
+  return {
+    mat:{name, base, maxT, forge, heat:Math.round(heat), malleability:+malleability.toFixed(2), resist:+resist.toFixed(2),
+         crackRisk:+crackRisk.toFixed(3), quench, price:Math.round(price), comp:{...comp}},
+    mult:+mult.toFixed(2)
+  };
+}
+const alloyIdOf = comp => 'alloy_'+Object.keys(comp).sort().map(k=>k+'@'+comp[k]).join('_');
+
+function smeltMetals(a,b2){
+  const comp=mergeComp(a,b2);
+  const keys=Object.keys(comp);
+  // Если компоненты из состава неизвестны (потерян старый сплав) — не плавим
+  if(keys.some(k=>!MATS[k])){ say('Сплавление: неизвестный компонент в составе.'); return; }
+  let id, name;
+  if(keys.length===1){
+    // Один и тот же металл с самим собой — просто сращиваем в чистый металл
+    id=keys[0]; name=MATS[id].name;
+  } else {
+    id=alloyIdOf(comp);
+    if(!MATS[id]){
+      const al=alloyFromComp(comp);
+      registerAlloy(id, al.mat, al.mult);
+    }
+    name=MATS[id].name;
+  }
+  // Сливаем в одну заготовку (большую)
+  const big = billetMass(a) >= billetMass(b2) ? a : b2;
+  const small = big===a ? b2 : a;
+  big.matId = id;
+  big.mat = MATS[id];
+  big.partsMats = keys;
+  big.matName = (keys.length===1) ? null : name;
+  // Убираем вторую
+  const idx=billets.indexOf(small);
+  if(idx>=0) billets.splice(idx,1);
+  // Пересчитываем периметр/сетку
+  big.per = perim(big.cols,big.rows);
+  big.setRest();
+  for(let i=0;i<40;i++) spark(big.bounds().x+big.bounds().w/2, big.bounds().y+big.bounds().h/2, '#ffd700');
+  const share = keys.length>1 ? ' ('+Object.keys(comp).sort((x,y)=>comp[y]-comp[x]).map(k=>MATS[k].name+' '+comp[k]+'%').join(', ')+')' : '';
+  say('Сплавлен: '+name+share+'.');
+  smeltTimer=0;
+}
+
+/* ===================== ВВОД ===================== */
+const rel = e => { const r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; };
+
+let touchStrike=false, touchRot=false, cvPtr=null;
+cv.addEventListener('pointermove', e=>{
+  if(e.pointerType!=='mouse' && e.pointerId!==cvPtr) return;
+  const [x,y]=rel(e);
+  const dx=x-mouse.x, dy=y-mouse.y;
+  mouse.x=x; mouse.y=y; mouse.in=true;
+  if(held && !held.pinned && !touchRot) held.move(dx,dy);
+  if((rotKey||touchRot) && cur && !cur.locked && !cur.pinned) cur.rotate(dx*.008);
+});
+cv.addEventListener('pointerleave', e=>{ if(e.pointerType!=='mouse') return; mouse.in=false; held=null; down=false; rmb=false; });
+const endPtr = e=>{
+  if(e.pointerType!=='mouse'){ if(e.pointerId!==cvPtr) return; cvPtr=null; rmb=false; mouse.in=false; }
+  held=null; down=false; if(e.button===2) rmb=false;
+};
+addEventListener('pointerup', endPtr);
+addEventListener('pointercancel', endPtr);
+cv.addEventListener('contextmenu', e=>e.preventDefault());
+cv.addEventListener('pointerdown', e=>{
+  try{ ac().resume(); }catch(_){}
+  const touch = e.pointerType!=='mouse';
+  if(touch){ if(cvPtr!==null) return; cvPtr=e.pointerId; e.preventDefault(); }
+  const [x,y]=rel(e);
+  mouse.x=x; mouse.y=y; mouse.in=true;
+  const b=pick(x,y);
+  const strikeable = !(tool==='file'||tool==='sharp'||tool==='axe');
+  const btn = (touch && touchStrike && strikeable) ? 2 : e.button;
+  if(btn===0){
+    down=true;
+    if(b && !b.pinned){ cur=b; if(tool!=='file'&&tool!=='sharp'&&tool!=='axe') held=b; }
+    else if(b && b.pinned){ cur=b; }
+  }
+  if(btn===2){ rmb=true; rmbT=0; if(b) swing(b,x,y); }
+});
+
+/* ===================== ИНСТРУМЕНТЫ ===================== */
+function setTool(t){
+  tool=t;
+  for(const [id,n] of [['toolHammer','hammer'],['toolFlat','flat'],['toolFile','file'],['toolSharp','sharp'],['toolCarve','carve'],['toolChisel','chisel'],['toolStamp','stamp'],['toolWeld','weld'],['toolAxe','axe']])
+    $(id).classList.toggle('active', n===t);
+  const hints = {
+    chisel:'Зубило: наведи на горячую заготовку на наковальне и ударь ПКМ.',
+    carve:'Резец: как зубило, но только для дерева.',
+    hammer:'Молот: осаживает горячий металл на наковальне.',
+    flat:'Гладилка: разглаживает вмятины горячего металла.',
+    file:'Напильник: зажми ЛКМ над холодной заготовкой.',
+    axe:'Заточка топора: зажми ЛКМ у торца-лезвия с нужной стороны (сверху или снизу) — скос делается с этой грани, другая остаётся ровной. Лучше сначала закрепить заготовку (G).',
+    sharp:'Точило: зажми ЛКМ у края — металл снимается с ближней стороны.',
+    stamp:'Штамп: ПКМ по горячей заготовке — открой окно штампов.',
+    weld:'Сварка: ПКМ по стыку двух горячих заготовок — свари их в композит.'
+  };
+  say(hints[t]);
+}
+function doFlip(){ if(cur){ cur.flip(); say('Заготовка перевёрнута.'); } }
+function doPin(){ if(!cur) return; cur.togglePin(); say(cur.pinned?'Заготовка полностью закреплена (G).':'Заготовка откреплена.'); }
+function doQuench(){ if(cur && cur.T>150 && !cur.quenching) cur.quench(); }
+let rotKey=false, rmb=false, rmbT=0;
+function doLock(){ if(!cur) return; cur.toggleLock(); say(cur.locked?'Поворот зафиксирован. Снять — T.':'Поворот свободен.'); }
+
+function addCoal(){
+  const cost=15;
+  if(money()<cost){ say('Не хватает монет на уголь!'); return; }
+  setMoney(money()-cost);
+  furnace.fuel=Math.min(100,furnace.fuel+40);
+  say('Подбросил уголь (-15 монет).');
+}
+
+/* ===================== КЛАВИАТУРА ===================== */
+addEventListener('keydown', e=>{
+  if(e.target.tagName==='SELECT') return;
+  if(e.code==='Digit1') setTool('hammer');
+  if(e.code==='Digit2') setTool('flat');
+  if(e.code==='Digit3') setTool('file');
+  if(e.code==='Digit4') setTool('sharp');
+  if(e.code==='Digit5') setTool('carve');
+  if(e.code==='Digit6') setTool('chisel');
+  if(e.code==='Digit7') setTool('stamp');
+  if(e.code==='Digit8') setTool('weld');
+  if(e.code==='Digit9') setTool('axe');
+  if(e.code==='KeyB') toggleBench();
+  if(e.code==='KeyM') toggleShop();
+  if(e.code==='KeyF') doFlip();
+  if(e.code==='KeyG' && !e.repeat) doPin();
+  if(e.code==='KeyQ') doQuench();
+  if(e.code==='KeyC') addCoal();
+  if(e.code==='KeyT' && !e.repeat) doLock();
+  if(e.code==='KeyR'){ rotKey=true; if(cur&&cur.locked&&!e.repeat) say('Поворот зафиксирован — сними фиксацию клавишей T.'); }
+  if(e.code==='Space'){ e.preventDefault(); furnace.bellows=true; }
+});
+addEventListener('keyup', e=>{ if(e.code==='Space') furnace.bellows=false; if(e.code==='KeyR') rotKey=false; });
+addEventListener('blur', ()=>{ rotKey=false; furnace.bellows=false; });
+
+/* ===================== КНОПКИ ===================== */
+$('lockBtn').onclick=doLock;
+$('pinBtn').onclick=doPin;
+$('toolHammer').onclick=()=>setTool('hammer');
+$('toolFlat').onclick=()=>setTool('flat');
+$('toolFile').onclick=()=>setTool('file');
+$('toolSharp').onclick=()=>setTool('sharp');
+$('toolCarve').onclick=()=>setTool('carve');
+$('toolChisel').onclick=()=>setTool('chisel');
+$('toolStamp').onclick=()=>setTool('stamp');
+$('toolWeld').onclick=()=>setTool('weld');
+$('toolAxe').onclick=()=>setTool('axe');
+$('spawnBtn').onclick=spawn;
+$('flipBtn').onclick=doFlip;
+$('quenchBtn').onclick=doQuench;
+$('coalBtn').onclick=addCoal;
+$('smeltBtn').onclick=trySmelt;
+$('resetBtn').onclick=()=>{ billets=[]; cur=held=null; sparks.length=0; steam.length=0; say('Кузница пуста.'); };
+$('muteBtn').onclick=e=>{ mute=!mute; e.target.textContent='Звук: '+(mute?'выкл':'вкл'); };
+const bb=$('bellowsBtn');
+for(const el of [bb,$('tbBellows')]){
+  el.addEventListener('pointerdown', e=>{ e.preventDefault(); furnace.bellows=true; try{ ac().resume(); }catch(_){} });
+  for(const t of ['pointerup','pointerleave','pointercancel']) el.addEventListener(t, ()=>furnace.bellows=false);
+}
+$('tbMode').onclick=()=>{
+  touchStrike=!touchStrike;
+  $('tbMode').textContent=touchStrike?'🔨 Бить':'✋ Двигать';
+  $('tbMode').classList.toggle('active',touchStrike);
+  say(touchStrike?'Режим «Бить»: касание = удар (держи палец — серия ударов).':'Режим «Двигать»: тащи заготовку пальцем.');
+};
+$('tbRot').onclick=()=>{
+  touchRot=!touchRot;
+  $('tbRot').classList.toggle('active',touchRot);
+  say(touchRot?'Вращение: води пальцем влево-вправо, заготовка поворачивается.':'Вращение выключено.');
+};
+$('tbFlip').onclick=doFlip;
+$('tbPin').onclick=doPin;
+$('tbQuench').onclick=doQuench;
+
+/* ===================== ОТРИСОВКА СЦЕНЫ ===================== */
+function drawScene(t){
+  const fl=FLOOR();
+  const g=ctx.createLinearGradient(0,0,0,fl);
+  g.addColorStop(0,'#0e0a08'); g.addColorStop(1,'#1d1510');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(255,255,255,.025)';
+  ctx.lineWidth=1;
+  for(let y=40;y<fl;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.fillStyle='#0b0806'; ctx.fillRect(0,fl,W,H-fl);
+  ctx.fillStyle='#2a1d13'; ctx.fillRect(0,fl,W,4);
+
+  const f=forgeR(), fire=furnace.fuel>0?furnace.fire:.05, bed=f.y+f.h*.80;
+  ctx.fillStyle='#2b1d14'; ctx.fillRect(f.x-16,f.y-20,f.w+32,26);
+  ctx.fillRect(f.x-16,f.y,18,f.h); ctx.fillRect(f.x+f.w-2,f.y,18,f.h);
+  ctx.fillStyle='#1a110b'; ctx.fillRect(f.x+2,f.y+6,f.w-4,f.h-6);
+  ctx.fillStyle='#3a2a1f'; ctx.fillRect(f.x-16,bed+f.h*.12,f.w+32,f.h*.08);
+
+  const gl=ctx.createRadialGradient(f.x+f.w/2,bed,10,f.x+f.w/2,bed,f.w*.9);
+  gl.addColorStop(0,`rgba(255,110,20,${.32*fire})`);
+  gl.addColorStop(1,'rgba(255,110,20,0)');
+  ctx.fillStyle=gl; ctx.fillRect(0,0,W,H);
+
+  for(let x=f.x+6;x<f.x+f.w-12;x+=14){
+    ctx.fillStyle=`rgb(${90+fire*150|0},${20+fire*50|0},10)`;
+    ctx.fillRect(x, bed+f.h*.04+Math.sin(x*3+t*3)*3, 12, f.h*.12);
+  }
+  for(let i=0;i<16;i++){
+    const x=f.x+f.w*(.06+.88*i/15);
+    const h=(16+fire*70)*(.6+.4*Math.sin(t*7+i*1.7));
+    ctx.fillStyle=`rgba(255,${110+fire*100|0},20,.5)`;
+    ctx.beginPath(); ctx.moveTo(x-10,bed+4); ctx.lineTo(x,bed-h); ctx.lineTo(x+10,bed+4); ctx.fill();
+  }
+
+  const bx=W*.88, bw=Math.max(54,W*.06);
+  ctx.fillStyle='#4a3322'; ctx.fillRect(bx,fl-70,bw,70);
+  ctx.fillStyle='#2a1c12'; ctx.fillRect(bx,fl-52,bw,4); ctx.fillRect(bx,fl-20,bw,4);
+  ctx.fillStyle='#4f7586'; ctx.fillRect(bx+3,fl-70,bw-6,6);
+
+  const a=anvilR();
+  ctx.fillStyle='#4a3322'; ctx.fillRect(a.x+a.w*.3,a.y+a.h,a.w*.4,fl-a.y-a.h);
+  ctx.fillStyle='#2b2d31'; ctx.fillRect(a.x+a.w*.22,a.y+a.h*.4,a.w*.56,a.h*.6);
+  ctx.fillRect(a.x+a.w*.12,a.y+a.h*.9,a.w*.76,a.h*.15);
+  ctx.fillStyle='#4f535a'; ctx.fillRect(a.x-10,a.y,a.w+20,a.h*.42);
+  ctx.beginPath();
+  ctx.moveTo(a.x+a.w+10,a.y);
+  ctx.quadraticCurveTo(a.x+a.w+a.w*.3,a.y+2,a.x+a.w+a.w*.32,a.y+a.h*.22);
+  ctx.lineTo(a.x+a.w+10,a.y+a.h*.42);
+  ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(a.x-10,a.y,a.w+20,2);
+}
+
+/* ===================== ОТРИСОВКА ЗАГОТОВКИ ===================== */
+function outline(b){
+  ctx.beginPath();
+  b.per.forEach((i,k)=>{ const p=b.p[i]; k?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); });
+  ctx.closePath();
+}
+function drawBillet(b){
+  const cold=mix(mix(b.mat.base,[44,40,44],b.scale*.75),[55,36,28],b.burn/100*.7);
+  const col=heatRGB(b.T,cold);
+  const hot=clamp((b.T-500)/900,0,1);
+  const bn=b.bounds();
+  if(hot>0){
+    const r=Math.max(bn.w,bn.h)*.9;
+    const gl=ctx.createRadialGradient(bn.x+bn.w/2,bn.y+bn.h/2,5,bn.x+bn.w/2,bn.y+bn.h/2,r);
+    gl.addColorStop(0,`rgba(255,120,30,${hot*.3})`);
+    gl.addColorStop(1,'rgba(255,120,30,0)');
+    ctx.fillStyle=gl; ctx.fillRect(bn.x-r,bn.y-r,bn.w+2*r,bn.h+2*r);
+  }
+  const g=ctx.createLinearGradient(0,bn.y,0,bn.y+bn.h+1);
+  g.addColorStop(0,rgb(mix(col,[255,255,255],.16)));
+  g.addColorStop(.5,rgb(col));
+  g.addColorStop(1,rgb(mix(col,[0,0,0],.38)));
+  outline(b);
+  ctx.save();
+  if(hot>0){ ctx.shadowColor=`rgba(255,${120+hot*80|0},30,${.35+hot*.6})`; ctx.shadowBlur=10+hot*40; }
+  ctx.fillStyle=g; ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.strokeStyle=`rgba(255,255,255,${.22*(1-hot)})`;
+  ctx.beginPath();
+  for(let c=0;c<b.cols;c++){ const p=b.p[c]; c?ctx.lineTo(p.x,p.y+1.5):ctx.moveTo(p.x,p.y+1.5); }
+  ctx.stroke();
+  ctx.fillStyle='rgba(0,0,0,.2)';
+  for(const p of b.p) if(p.dev>b.s*1.6) ctx.fillRect(p.x-2,p.y-2,4,4);
+  ctx.strokeStyle='#100a06'; ctx.lineWidth=1.8;
+  for(const cr of b.cracks){
+    ctx.beginPath();
+    cr.forEach((i,k)=>{ const p=b.p[i]; k?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y); });
+    ctx.stroke();
+  }
+  if(b.wrap){
+    ctx.save(); outline(b); ctx.clip();
+    ctx.lineWidth=3;
+    for(let c=0;c<b.cols-1;c++){
+      const a=b.p[c], d=b.p[(b.rows-1)*b.cols+c+1];
+      ctx.strokeStyle=c%2?'#c9ab6e':'#85693a';
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(d.x,d.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if(b.stamp) drawStampOn(b,bn);
+  if(b===cur){
+    ctx.setLineDash(b.pinned?[]:[6,5]);
+    ctx.strokeStyle=b.pinned?'#ff7a1a':(b.locked?'rgba(255,122,26,.9)':'rgba(201,163,90,.6)');
+    ctx.lineWidth=b.pinned?3:(b.locked?2:1);
+    outline(b);
+    ctx.stroke();
+    if(b.pinned){
+      ctx.lineWidth=5;
+      outline(b);
+      ctx.stroke();
+      ctx.fillStyle='#ff7a1a';
+      ctx.font='bold 14px sans-serif';
+      ctx.fillText('🔒', bn.x+bn.w-2, bn.y-8);
+    }
+    ctx.setLineDash([]);
+  }
+}
+function drawStampOn(b,bn){
+  const st=b.stamp;
+  if(!st) return;
+  const sx=bn.x+st.x*bn.w, sy=bn.y+st.y*bn.h;
+  ctx.save();
+  ctx.lineWidth=2; ctx.strokeStyle='rgba(201,163,90,.85)';
+  if(st.type==='hole'){
+    ctx.beginPath(); ctx.arc(sx,sy,Math.max(6,bn.w*.06),0,7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx,sy,Math.max(3,bn.w*.03),0,7); ctx.stroke();
+  } else if(st.type==='fuller'){
+    ctx.beginPath(); ctx.moveTo(sx-bn.w*.35,sy); ctx.lineTo(sx+bn.w*.35,sy); ctx.stroke();
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(sx-bn.w*.3,sy-3); ctx.lineTo(sx+bn.w*.3,sy-3);
+    ctx.moveTo(sx-bn.w*.3,sy+3); ctx.lineTo(sx+bn.w*.3,sy+3); ctx.stroke();
+  } else if(st.type==='socket'){
+    const w=bn.w*.18, h=bn.h*.4;
+    ctx.strokeRect(sx-w/2,sy-h/2,w,h);
+    ctx.beginPath(); ctx.moveTo(sx,sy-h/2); ctx.lineTo(sx,sy+h/2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ===================== ЭФФЕКТЫ ===================== */
+function drawFx(dt){
+  for(let i=sparks.length-1;i>=0;i--){
+    const p=sparks[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=900*dt;
+    p.life-=dt*1.6;
+    if(p.life<=0||p.y>FLOOR()){ sparks.splice(i,1); continue; }
+    ctx.globalAlpha=p.life; ctx.fillStyle=p.c;
+    ctx.fillRect(p.x,p.y,3*p.sz,3*p.sz);
+  }
+  for(let i=steam.length-1;i>=0;i--){
+    const p=steam[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.r+=12*dt; p.life-=dt*.7;
+    if(p.life<=0){ steam.splice(i,1); continue; }
+    ctx.globalAlpha=p.life*.35; ctx.fillStyle='#c5d3d9';
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  if(hammerAnim){
+    const h=hammerAnim;
+    h.t+=dt/.25;
+    const e=Math.min(1,h.t*2.2);
+    const rot=-1+1.05*(1-Math.pow(1-e,3));
+    const hw=h.flat?36:24;
+    ctx.save();
+    ctx.globalAlpha=h.t>1?Math.max(0,2-h.t*1.4)*.9:.9;
+    ctx.translate(h.x,h.y); ctx.rotate(rot);
+    ctx.fillStyle='#6b4a1e'; ctx.fillRect(-5,-150,10,128);
+    ctx.fillStyle='#b9bcc2'; ctx.fillRect(-hw,-24,hw*2,24);
+    ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.strokeRect(-hw,-24,hw*2,24);
+    ctx.restore();
+    if(h.t>1.8) hammerAnim=null;
+  }
+  if(held && !held.pinned){
+    const x=mouse.x, y=mouse.y;
+    ctx.strokeStyle='#3a3028'; ctx.lineWidth=6; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x-3,y); ctx.lineTo(x+40,y-95);
+    ctx.moveTo(x+3,y); ctx.lineTo(x+66,y-85); ctx.stroke();
+    ctx.lineCap='butt';
+  }
+  if((tool==='chisel'||tool==='carve')&&mouse.in){
+    const hb=pick(mouse.x,mouse.y);
+    const ci=hb && (tool!=='carve'||hb.mat.wood) && hb.cutInfo(mouse.x);
+    if(ci){
+      ctx.strokeStyle='#ff4040'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+      ctx.beginPath();
+      ci.edge.forEach((q,k)=>k?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  if(tool==='weld' && mouse.in){
+    ctx.strokeStyle='rgba(255,220,100,.8)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(mouse.x,mouse.y,20,0,7); ctx.stroke();
+    ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.arc(mouse.x,mouse.y,34,0,7); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if(mouse.in && tool!=='weld'){
+    const c={
+      hammer:'255,180,100', flat:'110,255,120', file:'110,200,255',
+      sharp:'255,90,90', axe:'255,140,40', carve:'200,160,100', chisel:'255,60,60', stamp:'255,220,100'
+    }[tool];
+    const r = (tool==='file'||tool==='sharp'||tool==='axe'||tool==='carve'||tool==='chisel'||tool==='stamp')
+      ? 34
+      : tool==='flat'
+        ? Math.max(48,110*(W/1800))*1.6
+        : Math.max(48,110*(W/1800));
+    ctx.strokeStyle=`rgba(${c},.8)`;
+    ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(mouse.x,mouse.y,Math.min(r,140),0,7); ctx.stroke();
+    ctx.fillStyle=`rgba(${c},.9)`;
+    ctx.fillRect(mouse.x-2,mouse.y-2,4,4);
+  }
+}
+
+/* ===================== HUD ===================== */
+function updateHUD(){
+  $('fuelTxt').textContent=furnace.fuel.toFixed(0)+'%';
+  $('fuelFill').style.width=furnace.fuel+'%';
+  $('fireTxt').textContent=fireT().toFixed(0)+'°C';
+  $('fireFill').style.width=clamp((fireT()-120)/1480*100,0,100)+'%';
+
+  const b=cur, none=!b;
+  $('lockBtn').disabled=none;
+  $('lockBtn').textContent=b&&b.locked?'Снять фиксацию поворота (T)':'Зафиксировать поворот (T)';
+  $('pinBtn').disabled=none;
+  $('pinBtn').textContent=b&&b.pinned?'Открепить (G)':'Закрепить (G)';
+  $('flipBtn').disabled=none;
+  $('quenchBtn').disabled=none||b.T<=150||b.quenching;
+  $('saveBtn').disabled=none;
+  $('saveWeaponBtn').disabled=none;
+  $('wrapBtn').disabled=none||!!(b&&b.wrap);
+  $('smeltBtn').disabled=!canSmelt();
+
+  if(none){
+    for(const id of ['vMat','vSize','vTemp','vState','vRough','vScale','vHard','vMall','vRisk','vSide','vAngle','vSharp','grade'])
+      $(id).textContent='—';
+    $('tMask').style.width='100%';
+    $('roughFill').style.width='0';
+    $('winForge').style.width=$('winQ').style.width='0';
+    return;
+  }
+  const m=b.mat, span=m.maxT*1.05-20, bn=b.bounds(), q=quality(b);
+  $('vMat').textContent=(b.matName||m.name);
+  $('vSize').textContent=`${(bn.w/b.s).toFixed(0)} × ${(bn.h/b.s).toFixed(0)} мм`;
+  $('vTemp').textContent=b.T.toFixed(0)+'°C';
+  $('tMask').style.width=(100-clamp((b.T-20)/span*100,0,100))+'%';
+  $('winForge').style.left=(m.forge[0]-20)/span*100+'%';
+  $('winForge').style.width=(m.forge[1]-m.forge[0])/span*100+'%';
+  $('legQ').style.display=m.quench?'':'none';
+  $('winQ').style.left=m.quench?(m.quench[0]-20)/span*100+'%':0;
+  $('winQ').style.width=m.quench?(m.quench[1]-m.quench[0])/span*100+'%':0;
+  const st = b.burn>=100 ? ['СГОРЕЛО','var(--bad)']
+    : b.quenching ? ['ЗАКАЛКА','var(--steam)']
+    : b.T>m.maxT ? ['ГОРИТ!','var(--bad)']
+    : m.wood ? ['ДЕРЕВО','var(--brass)']
+    : b.T>m.forge[1] ? ['ПЕРЕГРЕВ','#ffb347']
+    : b.T>=m.forge[0] ? ['КОВКО','var(--ok)']
+    : ['ХОЛОДНЫЙ','var(--dim)'];
+  $('vState').textContent=(b.pinned?'ЗАКРЕПЛЕНО · ':'')+st[0];
+  $('vState').style.color=b.pinned?'var(--ember)':st[1];
+  $('vRough').textContent=b.rough.toFixed(1);
+  $('roughFill').style.width=Math.min(100,b.rough*2)+'%';
+  $('roughFill').style.background=b.rough>20?'var(--bad)':b.rough>8?'#d2a21a':'var(--ok)';
+  const SC=b.cols, SR=b.rows;
+  const thk=c=>Math.hypot(b.p[(SR-1)*SC+c].x-b.p[c].x, b.p[(SR-1)*SC+c].y-b.p[c].y)/b.h0;
+  const sharp=clamp((.25-Math.min(thk(0),thk(SC-1)))/.22*100,0,100);
+  $('vSharp').textContent=sharp.toFixed(0)+'%';
+  $('vSharp').style.color=sharp>70?'var(--ok)':'';
+  $('vScale').textContent=(b.scale*100).toFixed(0)+'%';
+  $('vHard').textContent=b.cracks.length?'Треснул':b.hard>.9?'Закалён':b.hard>0?'Слабая':'Мягкий';
+  $('vMall').textContent=m.malleability.toFixed(2);
+  $('vRisk').textContent=(m.crackRisk*100).toFixed(0)+'%';
+  $('vRisk').style.color=m.crackRisk>.3?'var(--bad)':m.crackRisk>.15?'#d2a21a':'var(--ok)';
+  $('vSide').textContent=b.flipped?'Обратная':'Лицевая';
+  $('vAngle').textContent=b.angle().toFixed(0)+'°'+(b.locked?' · зафиксирован':'')+(b.pinned?' · закреплена':'');
+  $('vAngle').style.color=b.locked||b.pinned?'var(--ember)':'';
+  $('grade').textContent=`${q.toFixed(0)}% · ${q>85?'мастерская работа':q>65?'добротно':q>40?'кривовато':'брак'}`;
+  $('grade').style.color=q>65?'var(--ok)':q>40?'#d2a21a':'var(--bad)';
+}
+
+function canSmelt(){
+  if(fireT()<1250) return false;
+  const f=forgeR();
+  const inForge=billets.filter(b=>{
+    const bn=b.bounds();
+    const cx=bn.x+bn.w/2, cy=bn.y+bn.h/2;
+    return cx>f.x && cx<f.x+f.w && cy>f.y && cy<f.y+f.h && !b.mat.wood;
+  });
+  return inForge.length>=2;
+}
+
+/* ===================== ГЛАВНЫЙ ЦИКЛ ===================== */
+let last=0;
+function loop(now){
+  const dt=Math.min(.05,(now-(last||now))/1000);
+  last=now;
+  const t=now/1000;
+  frame++;
+
+  furnace.fire += ((furnace.fuel>0?(furnace.bellows?1:.35):.1)-furnace.fire)*(furnace.bellows?1.6:.5)*dt;
+  furnace.fuel = Math.max(0, furnace.fuel-(.25+furnace.fire*1.2)*dt);
+
+  acc+=dt;
+  while(acc>=1/60){ acc-=1/60; for(const b of billets) if(b!==held) b.step(); }
+  for(const b of billets){ b.thermo(dt); if(frame%5===0) b.measure(); }
+
+  // Автосплавление при удержании в горне на высоком жаре (3–4 сек)
+  if(canSmelt()){
+    smeltTimer += dt;
+    if(smeltTimer>=3.5){
+      smeltTimer=0;
+      trySmelt();
+    }
+  } else smeltTimer=0;
+
+  if(rmb && (tool==='hammer'||tool==='flat')){
+    rmbT+=dt;
+    if(rmbT>.2){ rmbT=0; const hb=pick(mouse.x,mouse.y); if(hb) swing(hb,mouse.x,mouse.y); }
+  }
+  if(down && (tool==='file'||tool==='sharp'||tool==='axe') && cur){
+    const poly=cur.per.map(idx=>cur.p[idx]);
+    if(pointInPoly(mouse.x,mouse.y,poly) && !cur.quenching){
+      if(tool==='file') cur.file(mouse.x,mouse.y,34,.04*(1-cur.hard*.6));
+      else if(tool==='sharp'){
+        cur.sharpen(mouse.x,mouse.y,34,1-cur.hard*.5);
+        if(Math.random()<.8) spark(mouse.x,mouse.y,'#ffe08a',.8);
+      } else if(tool==='axe'){
+        cur.bevel(mouse.x,mouse.y,1-cur.hard*.5);
+        if(Math.random()<.8) spark(mouse.x,mouse.y,'#ffc060',.8);
+      } else if(cur.mat.wood){
+        cur.sharpen(mouse.x,mouse.y,26,3,true);
+        if(Math.random()<.6) spark(mouse.x,mouse.y,'#d9b07a',.7);
+      } else if(frame%60===0) say('Резец режет только дерево.');
+      cur.scale=Math.max(0,cur.scale-.6*dt);
+      if(Math.random()<.5) spark(mouse.x,mouse.y,cur.T>500?'#ffb347':'#bbb',.5);
+      if(frame%6===0) tone(2400+Math.random()*600,.05,'sawtooth',.03);
+    }
+  }
+
+  ctx.save();
+  shake*=.85;
+  if(shake>.3) ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  drawScene(t);
+  billets.forEach(drawBillet);
+  drawFx(dt);
+  ctx.restore();
+
+  if(!$('bench').hidden) drawBench(dt);
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+
+/* ===================== ТИПЫ ДЕТАЛЕЙ ===================== */
+const TYPES={blade:'Клинок',guard:'Гарда',grip:'Рукоять',head:'Головка',haft:'Древко'};
+const isSw=k=>k==='sword'||k==='sword0';
+const WT=[[150,'Кинжал',160],[300,'Короткий меч',400],[450,'Меч',700],[1e9,'Длинный меч',1000]];
+const KIND={
+  sword:{ord:['blade','guard','grip'],w:[.5,.2,.3],lab:['Клинок','Гарда','Рукоять'],jl:['Клинок ↔ гарда','Гарда ↔ рукоять'],name:'Меч'},
+  sword0:{ord:['blade','grip'],w:[.65,.35],lab:['Клинок','Рукоять'],jl:['Клинок ↔ рукоять'],name:'Меч без гарды',base:650},
+  axe:{ord:['haft','head'],w:[.4,.6],lab:['Древко','Головка топора'],jl:['Древко ↔ головка'],name:'Топор',base:300},
+  spear:{ord:['haft','head'],w:[.4,.6],lab:['Древко','Наконечник'],jl:['Древко ↔ наконечник'],name:'Копьё',base:240}
+};
+
+/* ===================== СОХРАНЕНИЕ ДЕТАЛИ ===================== */
+function doWrap(){
+  const b=cur;
+  if(!b||b.wrap) return;
+  if(b.T>120){ say('Горячее — верёвка сгорит. Дай остыть.'); return; }
+  if(money()<5){ say('Не хватает монет на верёвку!'); return; }
+  setMoney(money()-5);
+  b.wrap=1;
+  say('Рукоять обмотана верёвкой (-5 монет).');
+}
+function savePart(){
+  const b=cur;
+  if(!b) return;
+  if(!ensureGrid(b)) return;
+  const P=b.p, n=P.length;
+  let cx=0, cy=0;
+  for(const p of P){ cx+=p.x; cy+=p.y; }
+  cx/=n; cy/=n;
+  const type=$('partType').value;
+  let pts=P.map(p=>[(p.x-cx)/b.s, (p.y-cy)/b.s]);
+  {
+    const X=pts.map(q=>q[0]), Y=pts.map(q=>q[1]);
+    const ox=(Math.max(...X)+Math.min(...X))/2;
+    const oy=(Math.max(...Y)+Math.min(...Y))/2;
+    pts=pts.map(q=>[q[0]-ox, q[1]-oy]);
+  }
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  const q=quality(b)|0;
+  const L=store.get(KEY);
+  const SC=b.cols, SR=b.rows;
+  const sharp=edgeSharp(b);
+
+  let stamp=null;
+  if(b.stamp){
+    const bn=b.bounds();
+    const sx = bn.x + b.stamp.x * bn.w;
+    const sy = bn.y + b.stamp.y * bn.h;
+    const cxm = P.reduce((a,p)=>a+p.x,0)/n;
+    const cym = P.reduce((a,p)=>a+p.y,0)/n;
+    const wGrid = Math.max(...xs)-Math.min(...xs) || 1;
+    const hGrid = Math.max(...ys)-Math.min(...ys) || 1;
+    stamp = {
+      type: b.stamp.type,
+      x: clamp(((sx - cxm) / b.s) / wGrid, -0.5, 0.5),
+      y: clamp(((sy - cym) / b.s) / hGrid, -0.5, 0.5)
+    };
+  }
+
+  L.push({
+    id:Date.now(),
+    type, matId:b.matId, q,
+    C:b.cols, R:b.rows,
+    w:Math.max(...xs)-Math.min(...xs),
+    h:Math.max(...ys)-Math.min(...ys),
+    wrap:!!b.wrap,
+    cracks:b.cracks.length,
+    crk:b.cracks.map(c=>[...c]),
+    burn:b.burn, scale:b.scale, hard:b.hard,
+    sharp:Math.round(sharp),
+    stamp,
+    partsMats: b.partsMats ? [...b.partsMats] : null,
+    pts:pts.map(p=>[+p[0].toFixed(1), +p[1].toFixed(1)]),
+    n:`${TYPES[type]} · ${b.matName||b.mat.name} · ${q}%${b.wrap?' · обмотка':''}${stamp?' · штамп':''}`
+  });
+  store.set(KEY,L);
+  // Сохранённая деталь убирается с наковальни
+  const _i=billets.indexOf(b);
+  if(_i>=0) billets.splice(_i,1);
+  if(held===b) held=null;
+  if(cur===b) cur=null;
+  say(`Сохранено: ${TYPES[type]} (${q}%). Деталь убрана с наковальни — её можно выложить на верстаке (B).`);
+}
+
+/* ===================== СЕТКА: ПРОВЕРКА И ОСТРОТА ===================== */
+// Гарантирует p.length === cols*rows. Если сетка рассинхронизирована — пересобирает прямоугольную по ближайшим точкам.
+function ensureGrid(b){
+  if(!b || !b.p || !b.p.length) return false;
+  if(b.cols>=2 && b.rows>=2 && b.p.length===b.cols*b.rows) return true;
+  const n=b.p.length, bn=b.bounds();
+  const C=clamp(Math.round(Math.sqrt(n*Math.max(bn.w,1)/Math.max(bn.h,1))),6,32);
+  const R=clamp(Math.round(n/C),4,24);
+  const src=b.p, out=[];
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++){
+    const gx=bn.x+bn.w*c/(C-1), gy=bn.y+bn.h*r/(R-1);
+    let best=src[0], bd=1e18;
+    for(const q of src){ const d=(q.x-gx)**2+(q.y-gy)**2; if(d<bd){ bd=d; best=q; } }
+    out.push({x:best.x, y:best.y, px:best.x, py:best.y, dev:0});
+  }
+  b.p=out; b.cols=C; b.rows=R; b.per=perim(C,R); b.links=[]; b.cracks=[];
+  b.setRest();
+  return true;
+}
+// Острота по краям сетки: безопасно при любых cols/rows
+function edgeSharp(b){
+  const C=b.cols, R=b.rows;
+  if(C<2||R<2||b.p.length!==C*R) return 0;
+  const h0=b.h0||1;
+  const thk=c=>Math.hypot(b.p[(R-1)*C+c].x-b.p[c].x, b.p[(R-1)*C+c].y-b.p[c].y)/h0;
+  return clamp((.25-Math.min(thk(0),thk(C-1)))/.22*100,0,100);
+}
+
+/* ===================== СБОРКА С НАКОВАЛЬНИ ===================== */
+function saveAsWeapon(){
+  const b=cur;
+  if(!b) return;
+  if(b.mat.wood){ say('Оружие из дерева не собрать — нужен металл.'); return; }
+  const kind=$('weaponType').value;
+  const K=KIND[kind];
+  if(!ensureGrid(b)){ say('Заготовка повреждена — собрать оружие не удалось.'); return; }
+  const bn=b.bounds();
+  const Lmm=Math.max(bn.w,bn.h)/b.s;
+  const SC=b.cols, SR=b.rows;
+  const sharp=Math.round(edgeSharp(b));
+  const q=quality(b)|0;
+  const type = kind==='sword' ? WT.find(t=>Lmm<t[0])[1] : K.name;
+  const base = kind==='sword' ? WT.find(t=>Lmm<t[0])[2] : K.base;
+  let price = priceOf(base, b.matId, q);
+  price = Math.round(price*(1+sharp/200));
+  const matName = b.matName || b.mat.name;
+  const _sw = [...store.get(SKEY), {
+    id:uid(), q, joints:['weld'], kind,
+    parts:[TYPES[isSw(kind)?'blade':'head']+' · '+matName],
+    pr:[{id:uid(), type: isSw(kind)?'blade':'head', matId:b.matId, q, C:SC, R:SR,
+         w:bn.w/b.s, h:bn.h/b.s, pts:b.p.map(p=>[(p.x-(bn.x+bn.w/2))/b.s,(p.y-(bn.y+bn.h/2))/b.s]),
+         wrap:!!b.wrap, stamp:b.stamp?{...b.stamp}:null, sharp, cracks:b.cracks.length, crk:b.cracks.map(c=>[...c]),
+         burn:b.burn, scale:b.scale, hard:b.hard,
+         partsMats:b.partsMats?[...b.partsMats]:null,
+         n:`${TYPES[isSw(kind)?'blade':'head']} · ${matName} · ${q}%`}],
+    type, L:Math.round(Lmm), matId:b.matId, price, base, sharp, testScore:undefined
+  }];
+  recordCraft(_sw[_sw.length-1]);                      // ← прогресс рангов
+  store.set(SKEY, _sw);
+  // Удаляем заготовку с наковальни
+  const idx=billets.indexOf(b);
+  if(idx>=0) billets.splice(idx,1);
+  if(held===b) held=null;
+  if(cur===b) cur=null;
+  say(`Оружие «${type}» собрано на наковальне: ${q}%, острота ${sharp}%. Готово к тесту/продаже/сдаче.`);
+  updateMagicHUD();
+}
+
+/* ===================== ПРОДАЖА ДЕТАЛЕЙ ===================== */
+const PART_BASE={blade:180, head:160, guard:90, haft:80, grip:70};
+function sellPart(id){
+  const L=store.get(KEY), p=L.find(o=>o.id===id);
+  if(!p) return;
+  let price=priceOf(PART_BASE[p.type]||100, p.matId, p.q);
+  if(p.wrap) price=Math.round(price*1.1);
+  if(p.stamp) price=Math.round(price*1.15);
+  if(p.cracks) price=Math.round(price*0.6);
+  earnMoney(price);
+  store.set(KEY, L.filter(o=>o.id!==id));
+  shopNote=`Деталь продана за ${price} монет.`;
+}
+
+/* ===================== ВЕРСТАК ===================== */
+const bcv=$('bcv'), bx=bcv.getContext('2d');
+const bench={parts:{}, asm:false, t:0, weld:-1, joints:null, kind:'sword', xf:{}, sel:null, zc:0, drag:null};
+/* свободное положение детали: смещение от «домашней» позиции (в ед. детали) + поворот */
+function getXf(t,p){
+  let x=bench.xf[t];
+  if(!x||x.id!==p.id) x=bench.xf[t]={id:p.id, dx:0, dy:0, rot:0, z:++bench.zc};
+  return x;
+}
+const resetXf=()=>{ bench.xf={}; bench.sel=null; bench.drag=null; };
+const bmsg=t=>$('benchMsg').textContent=t;
+const matCol=p=>MATS[p.matId].base;
+const SLOTIDS=['sBlade','sGuard','sGrip'];
+const slotTypes=()=>{ const o=KIND[bench.kind].ord; return [o[0], o[1], o[2]||null]; };
+
+function fillSel(){
+  const L=store.get(KEY);
+  slotTypes().forEach((t,i)=>{
+    $('sl'+i).hidden=!t;
+    if(!t) return;
+    const el=$(SLOTIDS[i]);
+    const old=bench.parts[t]?bench.parts[t].id:'';
+    el.innerHTML='<option value="">— пусто —</option>' +
+      L.filter(p=>p.type===t).map(p=>`<option value="${p.id}">${p.n}</option>`).join('');
+    el.value=old;
+    bench.parts[t]=L.find(p=>String(p.id)===el.value)||null;
+  });
+}
+function resetAsm(){
+  bench.view=null; bench.asm=false; bench.t=0; bench.weld=-1; bench.sword=null;
+  $('weldBox').hidden=true;
+}
+function setKind(k){
+  bench.kind=k;
+  const K=KIND[k];
+  for(let i=0;i<3;i++) $('lb'+i).textContent=K.lab[i]||'';
+  for(let i=0;i<2;i++){ $('lj'+i).textContent=K.jl[i]||''; $('jl'+i).hidden=!K.jl[i]; }
+  $('j1').value=(k==='sword0'||k==='axe'||k==='spear')?'rivet':'weld';
+  bench.parts={}; resetXf();
+  fillSel();
+  resetAsm();
+}
+$('kindSel').onchange=()=>setKind($('kindSel').value);
+SLOTIDS.forEach((id,i)=>$(id).onchange=()=>{
+  const t=slotTypes()[i];
+  bench.parts[t]=store.get(KEY).find(p=>String(p.id)===$(id).value)||null;
+  resetAsm();
+});
+for(const id of ['j1','j2'])
+  $(id).innerHTML='<option value="weld">Кузнечная сварка</option><option value="rivet">Клёпка</option><option value="resin">Смола (клей)</option>';
+$('j2').value='rivet';
+
+function toggleBench(){
+  const b=$('bench');
+  b.hidden=!b.hidden;
+  if(!b.hidden){
+    $('shop').hidden=true; $('testBox').hidden=true; $('stampBox').hidden=true;
+    resetXf(); fillSel(); resetAsm();
+  }
+}
+
+function drawPart(p,x,y,k,rot){
+  bx.save();
+  bx.translate(x,y); bx.rotate(rot); bx.scale(k,k);
+  bx.beginPath();
+  perim(p.C,p.R).forEach((i,j)=>{ const q=p.pts[i]; j?bx.lineTo(q[0],q[1]):bx.moveTo(q[0],q[1]); });
+  bx.closePath();
+  const c=matCol(p);
+  const g=bx.createLinearGradient(0,-p.h/2,0,p.h/2);
+  g.addColorStop(0,rgb(mix(c,[255,255,255],.2)));
+  g.addColorStop(1,rgb(mix(c,[0,0,0],.4)));
+  bx.fillStyle=g; bx.fill();
+  bx.lineWidth=1.5/k; bx.strokeStyle='#000'; bx.stroke();
+  if(p.wrap){
+    bx.save(); bx.clip();
+    bx.lineWidth=3/k;
+    for(let i=-p.w/2-p.h;i<p.w/2+p.h;i+=5/k){
+      bx.strokeStyle=(Math.round(i*k/5))%2?'#c9ab6e':'#85693a';
+      bx.beginPath(); bx.moveTo(i,-p.h/2-2); bx.lineTo(i+p.h*.5,p.h/2+2); bx.stroke();
+    }
+    bx.restore();
+  }
+  if(p.stamp){
+    bx.save();
+    bx.strokeStyle='rgba(201,163,90,.85)';
+    bx.lineWidth=2/k;
+    const sx=(p.stamp.x||0)*p.w, sy=(p.stamp.y||0)*p.h;
+    if(p.stamp.type==='hole'){
+      bx.beginPath(); bx.arc(sx,sy,Math.max(4,p.w*.06),0,7); bx.stroke();
+      bx.beginPath(); bx.arc(sx,sy,Math.max(2,p.w*.03),0,7); bx.stroke();
+    } else if(p.stamp.type==='fuller'){
+      bx.beginPath(); bx.moveTo(sx-p.w*.35,sy); bx.lineTo(sx+p.w*.35,sy); bx.stroke();
+      bx.lineWidth=1/k;
+      bx.beginPath(); bx.moveTo(sx-p.w*.3,sy-3); bx.lineTo(sx+p.w*.3,sy-3);
+      bx.moveTo(sx-p.w*.3,sy+3); bx.lineTo(sx+p.w*.3,sy+3); bx.stroke();
+    } else if(p.stamp.type==='socket'){
+      const w=p.w*.18, h=p.h*.4;
+      bx.strokeRect(sx-w/2,sy-h/2,w,h);
+      bx.beginPath(); bx.moveTo(sx,sy-h/2); bx.lineTo(sx,sy+h/2); bx.stroke();
+    }
+    bx.restore();
+  }
+  bx.restore();
+}
+
+function drawBench(dt){
+  const d=devicePixelRatio||1, w=bcv.clientWidth, h=bcv.clientHeight;
+  if(bcv.width!==Math.round(w*d)||bcv.height!==Math.round(h*d)){
+    bcv.width=Math.round(w*d); bcv.height=Math.round(h*d);
+  }
+  bx.setTransform(d,0,0,d,0,0);
+  bx.fillStyle='#3a2819'; bx.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=70){
+    bx.fillStyle=`rgba(0,0,0,${.12+(y/70%2)*.1})`;
+    bx.fillRect(0,y,w,3);
+  }
+  const D={blade:[320,50], guard:[24,100], grip:[130,32], head:[70,70], haft:[300,20]};
+  const P=(bench.asm&&bench.view)||bench.parts;
+  const ORD=KIND[bench.kind].ord, gap=40;
+  const A=ORD.map(t=>P[t]||{w:D[t][0], h:D[t][1], e:1});
+  const isAxe=bench.kind==='axe';
+  const sw=A.reduce((a,p)=>a+p.w,0);
+  const rowSpan=sw+gap*(A.length-1);
+  const maxH=Math.max(...A.map((p,i)=>isAxe&&i===1?p.w:p.h),40);
+  const k=Math.min(w*.88/Math.max(rowSpan,sw), h*.6/maxH);
+  if(bench.asm && bench.t<1) bench.t=Math.min(1, bench.t+dt*1.6);
+  const e=bench.t*bench.t*(3-2*bench.t);
+  const cx=w/2, cy=h/2;
+  const hit=[], asmX=[], items=[];
+  const free=1;                         // при сборке детали остаются там, где их положили
+  let rx=-rowSpan/2, ax=-sw/2;
+  ORD.forEach((t,i)=>{
+    const p=A[i];
+    const xr=rx+p.w/2;
+    let xa=ax+p.w/2;
+    if(isAxe) xa = i===0 ? -p.w*.12 : A[0].w*.38;
+    const x=xr;
+    rx+=p.w+gap; ax+=p.w;
+    asmX.push(xa);
+    if(p.e){
+      bx.setLineDash([6,5]);
+      bx.strokeStyle='rgba(201,163,90,.5)';
+      bx.strokeRect(cx+(x-p.w/2)*k, cy-p.h/2*k, p.w*k, p.h*k);
+      bx.setLineDash([]);
+      bx.fillStyle='#a39580'; bx.font='13px sans-serif'; bx.textAlign='center';
+      bx.fillText(TYPES[t], cx+x*k, cy+p.h/2*k+20);
+    } else {
+      const f=getXf(t,p), base=isAxe&&i===1?Math.PI/2:0;
+      const rot=base+f.rot*free;
+      const px=cx+(x+f.dx*free)*k, py=cy+f.dy*free*k;
+      items.push({t, p, x:px, y:py, k, rot, z:f.z, i});
+    }
+  });
+  items.sort((a,b)=>a.z-b.z);
+  items.forEach(o=>{ drawPart(o.p,o.x,o.y,o.k,o.rot); hit.unshift(o); });   // hit: сверху вниз
+  bench.hit=hit;
+  // рамка выбранной детали и ручка вращения
+  bench.handle=null;
+  const SL=!bench.asm && bench.weld<0 && !bench.cut && hit.find(o=>o.t===bench.sel);
+  if(SL){
+    const o=SL, hw=o.p.w/2*o.k, hh=o.p.h/2*o.k, hr=hh+30;
+    bx.save();
+    bx.translate(o.x,o.y); bx.rotate(o.rot);
+    bx.setLineDash([5,4]); bx.strokeStyle='rgba(255,122,26,.9)'; bx.lineWidth=1.5;
+    bx.strokeRect(-hw-3,-hh-3,hw*2+6,hh*2+6);
+    bx.setLineDash([]);
+    bx.beginPath(); bx.moveTo(0,-hh-3); bx.lineTo(0,-hr); bx.stroke();
+    bx.beginPath(); bx.arc(0,-hr,8,0,7);
+    bx.fillStyle='#ff7a1a'; bx.fill(); bx.strokeStyle='#000'; bx.stroke();
+    bx.restore();
+    // положение ручки на экране (вращаем вектор (0,-hr) на угол o.rot)
+    bench.handle={x:o.x+Math.sin(o.rot)*hr, y:o.y-Math.cos(o.rot)*hr, o};
+  }
+  if(bench.cut && !bench.asm){
+    const H=findHit(bench.mx, bench.my);
+    if(H){
+      bx.save();
+      bx.translate(H.x,H.y); bx.rotate(H.rot); bx.scale(H.k,H.k);
+      bx.setLineDash([5/H.k,4/H.k]);
+      bx.strokeStyle='#e8625a'; bx.lineWidth=2/H.k;
+      bx.beginPath();
+      bx.moveTo(H.lx, -H.p.h/2-12/H.k);
+      bx.lineTo(H.lx, H.p.h/2+12/H.k);
+      bx.stroke();
+      bx.restore();
+    }
+  }
+  if(bench.asm && e>.95 && bench.joints){
+    const C={weld:'#ffb347', rivet:'#e0e0e0', resin:'#5a3a1a'};
+    const pos=[]; items.forEach(o=>pos[o.i]=o);
+    bench.joints.forEach((m,i)=>{
+      const a=pos[i], c=pos[i+1];
+      if(!a||!c) return;
+      bx.fillStyle=C[m];
+      bx.beginPath();
+      bx.arc((a.x+c.x)/2, (a.y+c.y)/2, Math.max(4,5*k), 0, 7);
+      bx.fill();
+      bx.strokeStyle='#000'; bx.stroke();
+    });
+  }
+  if(bench.sword){
+    bx.fillStyle='#eadfca';
+    bx.font='italic 700 20px Georgia,serif';
+    bx.textAlign='center';
+    bx.fillText(`${bench.sword.name} — качество ${bench.sword.q}%`, w/2, 36);
+  }
+  if(bench.weld>=0){
+    const ok=furnace.fuel>0 && fireT()>=1150;
+    bench.weld=clamp(bench.weld+(ok?20:-5)*dt, 0, 100);
+    $('weldFill').style.width=bench.weld+'%';
+    $('weldTxt').textContent=`жар ${fireT().toFixed(0)}°C из 1150°C нужных`;
+    if(bench.weld>=100){
+      bench.weld=-1;
+      $('weldBox').hidden=true;
+      finishAsm();
+    }
+  }
+}
+
+/* ===================== СБОРКА НА ВЕРСТАКЕ ===================== */
+function asm(){
+  const K=KIND[bench.kind], P=bench.parts;
+  const A=K.ord.map(t=>P[t]);
+  if(A.some(p=>!p)) return bmsg('Выложи на верстак все детали: '+K.lab.slice(0,K.ord.length).join(', ')+'.');
+  const J=['j1','j2'].slice(0,K.ord.length-1).map(id=>$(id).value);
+  const metal=p=>p.matId!=='wood';
+  const hd=isSw(bench.kind)?P.blade:P.head;
+  if(!metal(hd)) return bmsg('Клинок или головка из дерева не годится — нужен металл.');
+  if(J.some((m,i)=>m==='weld' && !(metal(A[i])&&metal(A[i+1]))))
+    return bmsg('Кузнечной сваркой соединяют только металл с металлом.');
+  resetAsm();
+  bench.joints=J;
+  if(J.includes('weld')){
+    bench.weld=0;
+    $('weldBox').hidden=false;
+    bmsg('Сварка: качай меха (Пробел), пока жар не дойдёт до 1150°C.');
+  } else finishAsm();
+}
+function calcQ(kd,A,j){
+  const F={weld:1, rivet:.85, resin:.65};
+  const fj=j.reduce((a,m)=>a+F[m],0)/j.length;
+  const wr=kd==='sword'?(A[2].wrap?5:-8):kd==='sword0'?(A[1].wrap?5:-8):(A[0].wrap?3:0);
+  const stampBonus=A.some(p=>p.stamp)?5:0;
+  return clamp(Math.round(A.reduce((a,p,i)=>a+p.q*KIND[kd].w[i],0)*fj+wr+stampBonus), 0, 100);
+}
+function finishAsm(){
+  const kd=bench.kind, K=KIND[kd], P=bench.parts;
+  const A=K.ord.map(t=>P[t]);
+  const j=bench.joints;
+  const q=calcQ(kd,A,j);
+  const hd=isSw(kd)?P.blade:P.head;
+  const Lmm=Math.max(hd.w,hd.h);
+  const T=kd==='sword'?WT.find(t=>Lmm<t[0]):[0,K.name,K.base];
+  const sharp=hd.sharp||0;
+  let price=priceOf(T[2], hd.matId, q);
+  if(!isSw(kd)||sharp>60) price=Math.round(price*(1+sharp/200));
+  bench.asm=true; bench.t=0;
+  bench.sword={q, name:T[1]};
+  const ids=A.map(p=>p.id);
+  store.set(KEY, store.get(KEY).filter(o=>!ids.includes(o.id)));
+  bench.view=P; bench.parts={};
+  fillSel();
+  const _nw = {
+    id:uid(), q, joints:j, kind:kd,
+    parts:A.map(p=>p.n), pr:A, type:T[1],
+    L:Math.round(Lmm), matId:hd.matId, price, base:T[2], sharp
+  };
+  if(!A.some(p=>p.reused)) recordCraft(_nw);          // детали из разборки не засчитываем повторно
+  store.set(SKEY, [...store.get(SKEY), _nw]);
+  updateMagicHUD();
+  bmsg(`${T[1]} собран и сохранён: ${q}%. Острота: ${sharp}%. На рынке (M) дадут ${price} монет.`);
+}
+
+$('asmBtn').onclick=asm;
+$('benchClose').onclick=$('benchBtn').onclick=toggleBench;
+$('saveBtn').onclick=savePart;
+$('saveWeaponBtn').onclick=saveAsWeapon;
+$('wrapBtn').onclick=doWrap;
+$('clrBtn').onclick=()=>{
+  store.set(KEY,[]);
+  bench.parts={}; resetXf(); fillSel(); resetAsm();
+  bmsg('Склад пуст.');
+};
+
+/* ===================== ОБРЕЗКА ===================== */
+function findHit(mx,my){
+  if(mx==null) return null;
+  for(const o of (bench.hit||[])){
+    const dx=mx-o.x, dy=my-o.y, c=Math.cos(-o.rot), sn=Math.sin(-o.rot);
+    const lx=(dx*c-dy*sn)/o.k, ly=(dx*sn+dy*c)/o.k;
+    if(Math.abs(lx)<=o.p.w/2 && Math.abs(ly)<=o.p.h/2+6/o.k) return {...o, lx, ly};
+  }
+  return null;
+}
+function editPart(t,fn){
+  const cp=bench.parts[t];
+  if(!cp) return bmsg('Сначала выбери деталь: '+TYPES[t]+'.');
+  const L=store.get(KEY), p=L.find(o=>o.id===cp.id);
+  if(!p) return;
+  if(fn(p)===false) return;
+  store.set(KEY,L);
+  fillSel(); resetAsm();
+}
+function cutPart(p,X){
+  const C=p.C, R=p.R, P=p.pts;
+  const colsX=Math.abs(P[C-1][0]-P[0][0])>=Math.abs(P[(R-1)*C][0]-P[0][0]);
+  const n=colsX?C:R, m=colsX?R:C, L=[];
+  for(let i=0;i<n;i++){
+    const ln=[];
+    for(let j=0;j<m;j++) ln.push(colsX?P[j*C+i]:P[i*C+j]);
+    L.push(ln);
+  }
+  const mx=l=>l.reduce((a,q)=>a+q[0],0)/l.length;
+  if(mx(L[0])>mx(L[n-1])) L.reverse();
+  const xs=L.map(mx), mn=xs[0], hi=xs[n-1], len=hi-mn;
+  if(X<mn+len*.02||X>hi-len*.02) return false;
+  const keepR=(X-mn)<(hi-X);
+  let kept;
+  if(keepR){
+    let i=xs.findIndex(v=>v>X);
+    kept=[edge(L[i-1],L[i],xs[i-1],xs[i],X), ...L.slice(i)];
+  } else {
+    let i=xs.length-1;
+    while(xs[i]>=X) i--;
+    kept=[...L.slice(0,i+1), edge(L[i],L[i+1],xs[i],xs[i+1],X)];
+  }
+  const k=kept.length, np=[];
+  if(k<2) return false;
+  if(colsX){
+    p.C=k;
+    for(let r=0;r<R;r++) for(let c=0;c<k;c++) np.push(kept[c][r]);
+  } else {
+    p.R=k;
+    for(let r=0;r<k;r++) for(let c=0;c<C;c++) np.push(kept[r][c]);
+  }
+  const XS=np.map(q=>q[0]), YS=np.map(q=>q[1]);
+  const ox=(Math.max(...XS)+Math.min(...XS))/2;
+  const oy=(Math.max(...YS)+Math.min(...YS))/2;
+  p.pts=np.map(q=>[+(q[0]-ox).toFixed(1), +(q[1]-oy).toFixed(1)]);
+  p.w=Math.max(...XS)-Math.min(...XS);
+  p.h=Math.max(...YS)-Math.min(...YS);
+  p.crk=[]; p.cracks=0;
+  return true;
+}
+function edge(a,b,xa,xb,X){
+  const t=(X-xa)/((xb-xa)||1);
+  return a.map((q,j)=>[X, q[1]+(b[j][1]-q[1])*t]);
+}
+SLOTIDS.forEach((id,i)=>{
+  const d=document.createElement('div');
+  d.className='mini';
+  d.innerHTML='<button>90°</button><button>180°</button><button>⇅</button><button>✕</button>';
+  $(id).parentNode.appendChild(d);
+  const T=()=>slotTypes()[i], [b0,b1,b2,b3]=d.children;
+  b0.onclick=()=>editPart(T(),p=>{ p.pts=p.pts.map(q=>[-q[1],q[0]]); [p.w,p.h]=[p.h,p.w]; });
+  b1.onclick=()=>editPart(T(),p=>{ p.pts=p.pts.map(q=>[-q[0],-q[1]]); });
+  b2.onclick=()=>editPart(T(),p=>{ p.pts=p.pts.map(q=>[q[0],-q[1]]); });
+  b3.onclick=()=>{
+    const t=T(), cp=bench.parts[t];
+    if(!cp) return bmsg('Сначала выбери деталь: '+TYPES[t]+'.');
+    store.set(KEY, store.get(KEY).filter(o=>o.id!==cp.id));
+    bench.parts[t]=null; fillSel(); resetAsm();
+    bmsg('Деталь удалена.');
+  };
+});
+const bpos=e=>{ const r=bcv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; };
+bcv.style.touchAction='none';
+const nearHandle=(mx,my)=>bench.handle && Math.hypot(mx-bench.handle.x,my-bench.handle.y)<=14;
+const angNorm=a=>Math.atan2(Math.sin(a),Math.cos(a));
+bcv.addEventListener('pointerdown', e=>{
+  [bench.mx,bench.my]=bpos(e);
+  if(bench.cut||bench.asm||bench.weld>=0) return;
+  const [mx,my]=[bench.mx,bench.my];
+  if(nearHandle(mx,my)){
+    const o=bench.handle.o, f=getXf(o.t,o.p);
+    bench.drag={mode:'rot', t:o.t, f, base:o.rot-f.rot};
+    bcv.setPointerCapture(e.pointerId); return;
+  }
+  const H=findHit(mx,my);
+  if(!H){ bench.sel=null; return; }
+  const f=getXf(H.t,H.p);
+  f.z=++bench.zc; bench.sel=H.t;
+  bench.drag={mode:'move', t:H.t, f, ox:mx-H.x, oy:my-H.y, sx:f.dx, sy:f.dy, x0:mx, y0:my, k:H.k};
+  bcv.setPointerCapture(e.pointerId);
+  bcv.style.cursor='grabbing';
+});
+bcv.addEventListener('pointermove', e=>{
+  [bench.mx,bench.my]=bpos(e);
+  const d=bench.drag, [mx,my]=[bench.mx,bench.my];
+  if(d){
+    if(d.mode==='move'){
+      d.f.dx=d.sx+(mx-d.x0)/d.k; d.f.dy=d.sy+(my-d.y0)/d.k;
+      // не даём унести деталь за пределы верстака
+      const o=(bench.hit||[]).find(h=>h.t===d.t);
+      if(o){
+        const w=bcv.clientWidth, h=bcv.clientHeight;
+        const nx=clamp(o.x,20,w-20), ny=clamp(o.y,20,h-20);
+        d.f.dx+=(nx-o.x)/d.k; d.f.dy+=(ny-o.y)/d.k;
+      }
+    } else {
+      const o=(bench.hit||[]).find(h=>h.t===d.t);
+      if(o){
+        let a=Math.atan2(mx-o.x, -(my-o.y));        // 0 = ручка смотрит вверх
+        if(e.shiftKey) a=Math.round(a/(Math.PI/12))*(Math.PI/12);
+        d.f.rot=angNorm(a-d.base);
+      }
+    }
+    return;
+  }
+  if(!bench.cut && !bench.asm) bcv.style.cursor=nearHandle(mx,my)?'alias':(findHit(mx,my)?'grab':'default');
+});
+const endDrag=()=>{ if(bench.drag){ bench.drag=null; if(!bench.cut) bcv.style.cursor='default'; } };
+bcv.addEventListener('pointerup', endDrag);
+bcv.addEventListener('pointercancel', endDrag);
+bcv.addEventListener('pointerleave', ()=>{ if(!bench.drag) bench.mx=null; });
+bcv.addEventListener('wheel', e=>{
+  if(bench.cut||bench.asm||bench.weld>=0) return;
+  const [mx,my]=bpos(e), H=findHit(mx,my);
+  const t=H?H.t:bench.sel;
+  const o=(bench.hit||[]).find(h=>h.t===t);
+  if(!o) return;
+  e.preventDefault();
+  const f=getXf(o.t,o.p);
+  const step=(e.shiftKey?1:7.5)*Math.PI/180;
+  f.rot=angNorm(f.rot+(e.deltaY>0?step:-step));
+  bench.sel=t;
+}, {passive:false});
+bcv.addEventListener('dblclick', e=>{
+  if(bench.cut||bench.asm||bench.weld>=0) return;
+  const H=findHit(...bpos(e));
+  if(H){ const f=getXf(H.t,H.p); f.dx=f.dy=f.rot=0; }
+});
+$('benchReset').onclick=()=>{
+  if(bench.asm||bench.weld>=0) return;
+  Object.values(bench.xf).forEach(f=>{ f.dx=f.dy=f.rot=0; });
+  bmsg('Детали возвращены на места.');
+};
+bcv.addEventListener('click', e=>{
+  if(!bench.cut||bench.asm) return;
+  const [mx,my]=bpos(e), H=findHit(mx,my);
+  if(!H) return;
+  const X=H.lx;
+  let done=false;
+  editPart(H.t, p=>{ done=cutPart(p,X); return done; });
+  bmsg(done?'Отрезано. Можно резать дальше.':'Здесь резать нельзя — слишком близко к краю.');
+});
+$('cutBtn').onclick=()=>{
+  bench.cut=!bench.cut; bench.sel=null; bench.drag=null;
+  $('cutBtn').style.borderColor=bench.cut?'var(--bad)':'';
+  bcv.style.cursor=bench.cut?'crosshair':'default';
+  bmsg(bench.cut?'Обрезка: наведи на деталь и кликни — отрежется ближний к краю кусок.':'');
+};
+
+/* ===================== РУБКА ===================== */
+function chop(b,x,y){
+  const m=b.mat;
+  if(b.quenching) return;
+  if(tool==='carve' && !m.wood){ say('Резец режет только дерево — для металла бери зубило (6).'); return; }
+  hammerAnim={x,y,t:0,flat:false};
+  if(!m.wood && b.T<m.forge[0]){ say('Холодный металл зубилом не рубят.'); tone(260,.12,'square',.1); shake=2; return; }
+  if(b.hard>.5){ say('Закалённое не разрубишь.'); shake=3; return; }
+  if(!onAnvil(b,x)){ say('Клади заготовку на наковальню.'); return; }
+  if(billets.length>=MAX_BILLETS){ say('Слишком много заготовок — убери лишние.'); return; }
+  const ci=b.cutInfo(x);
+  if(!ci){ say('Здесь не разрубить: руби не у самого края.'); return; }
+  const [a,c2]=b.split(ci);
+  billets.splice(billets.indexOf(b),1,a,c2);
+  if(held===b) held=null;
+  cur=a;
+  for(let i=0;i<24;i++) spark(x,y, Math.random()>.5?'#ffb347':'#ff6a00');
+  shake=8;
+  tone(1100,.3,'square',.2); tone(150,.2,'square',.15);
+  say('Заготовка разрублена надвое.');
+}
+
+/* ===================== ТЕСТ-СТЕНД ===================== */
+/* Все характеристики готового изделия. Каждая зависит от нескольких других:
+   Твёрдость  ← закалка (процесс) × прочность сплава
+   Острота    ← заточка кромки × твёрдость (мягкий металл держит кромку хуже)
+   Вязкость   ← пластичность сплава, обратно к твёрдости; трещины и пережог её снижают; деревянная рукоять гасит удар
+   Излом      ← прочность сплава, твёрдость, вязкость, риск трещин сплава, соединение; трещины и пережог снижают
+   Итог       ← все характеристики + качество ковки + обмотка/штамп */
+function weaponStats(w){
+  const pr=w.pr||[];
+  const main=pr.find(p=>p.type==='blade'||p.type==='head')||pr[0]||{};
+  const mid=w.matId||main.matId;
+  const M=MATS[mid]||MATS.steel, lost=!MATS[mid];
+  const comp=(M.comp&&typeof M.comp==='object')?M.comp:{[mid]:100};
+  const hard=clamp(main.hard!==undefined?main.hard:(pr.length?Math.max(...pr.map(p=>p.hard||0)):0),0,1);
+  const sharpRaw=w.sharp||0;
+  const cracks=pr.reduce((a,p)=>a+(Number(p.cracks)||0),0);
+  const burn=clamp(main.burn||0,0,100);
+  const scale=clamp(main.scale||0,0,1);
+  const jointQ=w.joints&&w.joints.length?w.joints.reduce((a,m)=>a+({weld:1,rivet:.85,resin:.65}[m]||0),0)/w.joints.length:.5;
+  const wrap=pr.some(p=>p.wrap)?1:0;
+  const stamp=pr.some(p=>p.stamp)?1:0;
+  const woodGrip=pr.some(p=>(p.type==='haft'||p.type==='grip')&&p.matId==='wood')?1:0;
+  const resist=M.resist||1, mall=M.malleability||1, crk=M.crackRisk||0;
+
+  const H=clamp(hard*80*(.8+.2*resist)+15*resist, 0, 100);
+  const S=clamp(sharpRaw*(.75+.25*H/100) - burn*.15, 0, 100);
+  const T=clamp(35*mall + 25*(1-H/100) + 15*resist + woodGrip*5 + wrap*3 - cracks*25 - burn*.3 - scale*8, 0, 100);
+  const B=clamp(resist/1.4*30 + H*.2 + T*.2 + (1-Math.min(crk,.5)/.5)*15 + jointQ*15 - cracks*30 - burn*.3 - scale*5, 0, 100);
+  const crackScore=clamp(100-cracks*35-crk*40,0,100);
+  const total=clamp(Math.round(
+    H*.2 + S*.2 + T*.1 + B*.2 + jointQ*100*.1 + (w.q||0)*.1 + wrap*100*.03 + stamp*100*.02 + crackScore*.05
+  ),0,100);
+  return {M,lost,comp,hard,H,S,T,B,sharpRaw,cracks,burn,scale,jointQ,wrap,stamp,woodGrip,total,crackScore,mid,pr};
+}
+function openTest(id){
+  const Sx=store.get(SKEY), w=Sx.find(o=>o.id===id);
+  if(!w) return;
+  $('testBox').hidden=false; $('shop').hidden=true;
+  const s=weaponStats(w), M=s.M;
+  const col=v=>v>=70?'var(--ok)':v>=40?'#d2a21a':'var(--bad)';
+  const bar=(label,v,extra)=>`<div class="trow" style="border-bottom:0;padding-bottom:1px"><span>${label}</span><span style="color:${col(v)}">${Math.round(v)}%${extra?' <span class="dim">'+extra+'</span>':''}</span></div><div class="tbar"><i style="width:${clamp(v,0,100)}%;background:${col(v)}"></i></div>`;
+  const row=(l,v,c)=>`<div class="trow"><span>${l}</span><span${c?` style="color:${c}"`:''}>${v}</span></div>`;
+  const compTxt=Object.keys(s.comp).sort((a,b)=>s.comp[b]-s.comp[a]).map(k=>(MATS[k]?MATS[k].name:'?')+' '+s.comp[k]+'%').join(', ');
+  const hardTxt=s.hard>.9?'закалён':s.hard>.5?'закалён в масле':s.hard>0?'слабая закалка':(M.quench?'не закалён':'не закаливается');
+  const verdict=s.total>85?'Отличное оружие.':s.total>65?'Крепкое, рабочее.':s.total>40?'Сойдёт для крестьянина.':'Опасно для владельца.';
+  const weak=[['твёрдость',s.H,'закали в воде в окне '+(M.quench?M.quench[0]+'–'+M.quench[1]+'°C':'(этот сплав не закаляется — нужно больше стали/титана)')],
+              ['острота',s.S,'заточи кромку и закали'],['вязкость',s.T,'не перекаливай, добавь деревянную рукоять'],
+              ['прочность на излом',s.B,'убери трещины, возьми сварку и более прочный сплав']].sort((a,b)=>a[1]-b[1])[0];
+  const partsTxt=s.pr.map(p=>(TYPES[p.type]||p.type)+' · '+((MATS[p.matId]||{}).name||'?')).join('; ');
+  $('testBody').innerHTML=
+    `<p class="dim">Проверка параметров готового изделия.${s.lost?' <span style="color:var(--bad)">Сплав утерян — расчёт по стали.</span>':''}</p>`
+    +`<div class="tsec">Характеристики</div>`
+    +bar('Твёрдость',s.H,hardTxt)
+    +bar('Острота кромки',s.S,'заточка '+s.sharpRaw+'%')
+    +bar('Вязкость',s.T)
+    +bar('Прочность на излом',s.B)
+    +`<div class="tsec">Материал</div>`
+    +row('Сплав',M.name)
+    +row('Состав',compTxt)
+    +row('Прочность сплава',(M.resist||1).toFixed(2))
+    +row('Пластичность',(M.malleability||1).toFixed(2))
+    +row('Риск трещин',((M.crackRisk||0)*100).toFixed(0)+'%',(M.crackRisk||0)>.3?'var(--bad)':(M.crackRisk||0)>.15?'#d2a21a':'var(--ok)')
+    +row('Окно ковки',M.forge[0]+'–'+M.forge[1]+'°C')
+    +row('Окно закалки',M.quench?M.quench[0]+'–'+M.quench[1]+'°C':'нет')
+    +row('Предел нагрева',M.maxT+'°C')
+    +`<div class="tsec">Изделие</div>`
+    +row('Качество ковки',(w.q||0)+'%')
+    +row('Длина',w.L?w.L+' мм':'—')
+    +row('Трещины',s.cracks?'есть ('+s.cracks+')':'нет',s.cracks?'var(--bad)':'var(--ok)')
+    +row('Пережог',Math.round(s.burn)+'%',s.burn>20?'var(--bad)':'')
+    +row('Окалина',Math.round(s.scale*100)+'%')
+    +row('Соединение',(w.joints?w.joints.join(' + '):'—')+' ('+Math.round(s.jointQ*100)+'%)')
+    +row('Обмотка рукояти',s.wrap?'есть':'нет')
+    +row('Деревянная рукоять',s.woodGrip?'есть (гасит удар)':'нет')
+    +row('Штамп',s.stamp?'есть':'нет')
+    +row('Детали',partsTxt||'—')
+    +`<div class="verdict">Вердикт: ${s.total}% — ${verdict}</div>`
+    +`<p class="tnote">Слабое место: ${weak[0]} (${Math.round(weak[1])}%). Совет: ${weak[2]}.</p>`
+    +`<p class="tnote">Всё влияет на всё: твёрдость = закалка × прочность сплава; острота = заточка × твёрдость; вязкость падает с твёрдостью, трещинами и пережогом; излом зависит от сплава, твёрдости, вязкости, соединения и трещин. Итог учитывает всё это плюс качество ковки, обмотку и штамп.</p>`
+    +`<p class="dim">Бонус к цене за тест: +${Math.round(s.total/2)}% (учитывается при продаже, если нет трещин).</p>`;
+  w.testScore=s.total;
+  if(w.forged && !w.testCounted){
+    w.testCounted=true;
+    bumpStats(t=>{ if(!s.cracks) t.tNC++; if(s.total>=65) t.t65++; if(s.total>=75) t.t75++; if(s.total>=80) t.t80++; if(s.total>=85) t.t85++; });
+  }
+  w.stats={H:Math.round(s.H),S:Math.round(s.S),T:Math.round(s.T),B:Math.round(s.B)};
+  store.set(SKEY,Sx);
+}
+$('testClose').onclick=()=>{ $('testBox').hidden=true; };
+
+/* ===================== ШТАМПЫ ===================== */
+let stampPoint=null;
+function openStamp(b,x,y){
+  if(!b) return;
+  $('stampBox').hidden=false;
+  const bn=b.bounds();
+  stampPoint={ x:clamp((x-bn.x)/bn.w,0,1), y:clamp((y-bn.y)/bn.h,0,1) };
+  $('stampBody').innerHTML=
+    `<p class="dim">Выбери штамп. Он ставится в точку удара (${(stampPoint.x*100).toFixed(0)}%, ${(stampPoint.y*100).toFixed(0)}%).</p>`
+    +`<div class="grid2">`
+    +`<button data-stamp="hole" ${b.T<b.mat.forge[0]?'disabled':''}>Прошить отверстие</button>`
+    +`<button data-stamp="fuller" ${b.T<b.mat.forge[0]?'disabled':''}>Пробить дол</button>`
+    +`<button data-stamp="socket" ${b.T<b.mat.forge[0]?'disabled':''}>Свернуть втулку</button>`
+    +`<button data-stamp="clear" class="quiet">Убрать штамп</button>`
+    +`</div>`
+    +`<p class="dim" style="margin-top:12px">Штамп ставится только на горячую заготовку на наковальне.</p>`
+    +`<p style="color:var(--brass)">Текущий штамп: ${b.stamp?({hole:'проушина',fuller:'дол',socket:'втулка'}[b.stamp.type]||'штамп'):'нет'}</p>`;
+  $('stampBody').querySelectorAll('button[data-stamp]').forEach(btn=>{
+    btn.onclick=()=>{
+      const s=btn.dataset.stamp;
+      if(s==='clear'){ b.stamp=null; }
+      else {
+        if(b.T<b.mat.forge[0]){ say('Заготовка холодная — штамп не возьмёт.'); return; }
+        b.stamp={type:s, x:stampPoint.x, y:stampPoint.y};
+      }
+      say('Штамп: '+(s==='clear'?'убран':s==='hole'?'прошито отверстие':s==='fuller'?'пробит дол':'свёрнута втулка')+'.');
+      $('stampBox').hidden=true;
+    };
+  });
+}
+$('stampClose').onclick=()=>{ $('stampBox').hidden=true; };
+
+/* ===================== МАГАЗИН ===================== */
+const CAT=[
+  {k:'sword', name:'Кинжал', base:160, L:140},
+  {k:'sword', name:'Короткий меч', base:400, L:260},
+  {k:'sword', name:'Меч', base:700, L:380},
+  {k:'sword', name:'Длинный меч', base:1000, L:500},
+  {k:'sword0', name:'Меч без гарды', base:650, L:400},
+  {k:'axe', name:'Топор', base:300},
+  {k:'spear', name:'Копьё', base:240}
+];
+
+function roughOf(pts,C,R){
+  let s=0;
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++){
+    let ex=0, ey=0;
+    const P=pts[r*C+c];
+    if(c>0&&c<C-1){
+      const A=pts[r*C+c-1], B=pts[r*C+c+1];
+      ex+=(A[0]+B[0])/2-P[0]; ey+=(A[1]+B[1])/2-P[1];
+    }
+    if(r>0&&r<R-1){
+      const A=pts[(r-1)*C+c], B=pts[(r+1)*C+c];
+      ex+=(A[0]+B[0])/2-P[0]; ey+=(A[1]+B[1])/2-P[1];
+    }
+    s+=Math.hypot(ex,ey);
+  }
+  return clamp(s/pts.length*12, 0, 100);
+}
+function mkPart(type,w,h,C,R,prof,matId,tq,rot,wrap){
+  let pts=[];
+  for(let r=0;r<R;r++) for(let c=0;c<C;c++){
+    const t=c/(C-1), hh=h/2*prof(t);
+    pts.push([-w/2+t*w, -hh+r*2*hh/(R-1)]);
+  }
+  const d=100-tq, burn=Math.round(Math.min(d*.3,25)), crk=[];
+  if(matId!=='wood' && d>35 && Math.random()<.5){
+    const c0=1+Math.floor(Math.random()*(C-3)), cr=[];
+    for(let r=0;r<=Math.floor(R*.7);r++) cr.push(r*C+clamp(c0+(r%2),0,C-1));
+    crk.push(cr);
+  }
+  const amp=Math.max(0,(d-burn-crk.length*20)/.7)/14;
+  pts=pts.map(q=>[q[0]+rnd(-amp,amp), q[1]+rnd(-amp,amp)]);
+  const q=clamp(Math.round(100-burn-roughOf(pts,C,R)*.7-crk.length*20), 0, 100);
+  if(rot) pts=pts.map(q=>[-q[1],q[0]]);
+  const X=pts.map(a=>a[0]), Y=pts.map(a=>a[1]);
+  return {
+    id:0, type, matId, q, C, R,
+    w:Math.max(...X)-Math.min(...X),
+    h:Math.max(...Y)-Math.min(...Y),
+    wrap:!!wrap, cracks:crk.length, crk, burn, scale:0, hard:0,
+    pts:pts.map(a=>[+a[0].toFixed(1), +a[1].toFixed(1)]),
+    n:`${TYPES[type]} · ${MATS[matId].name} · ${q}%${wrap?' · обмотка':''}`
+  };
+}
+function genItem(c){
+  const tq=rnd(30,85);
+  const m=pickOf(['steel','steel','steel','iron','iron','bronze','titanium','gold']);
+  const m2=pickOf(['steel','iron','bronze']);
+  let pr, joints;
+  if(c.k==='sword0'){
+    const L=c.L*rnd(.9,1.1);
+    pr=[
+      mkPart('blade', L, L*.11+8, Math.min(24,Math.round(L/14)+1), 5, t=>t<.25?.15+.85*t/.25:1, m, tq),
+      mkPart('grip', L*.34, 20, 8, 3, ()=>1, 'wood', tq, 0, Math.random()<.6)
+    ];
+    joints=['rivet'];
+  } else if(c.k==='sword'){
+    const L=c.L*rnd(.9,1.1);
+    pr=[
+      mkPart('blade', L, L*.11+8, Math.min(24,Math.round(L/14)+1), 5, t=>t<.25?.15+.85*t/.25:1, m, tq),
+      mkPart('guard', L*.28, 14, 6, 4, ()=>1, m2, tq, true),
+      mkPart('grip', L*.32, 20, 8, 3, ()=>1, 'wood', tq, 0, Math.random()<.6)
+    ];
+    joints=['weld','rivet'];
+  } else if(c.k==='axe'){
+    pr=[
+      mkPart('haft', 300, 18, 14, 3, ()=>1, 'wood', tq, 0, Math.random()<.4),
+      mkPart('head', 80, 80, 6, 6, t=>.35+.65*t, m, tq)
+    ];
+    joints=['rivet'];
+  } else {
+    pr=[
+      mkPart('haft', 380, 18, 16, 3, ()=>1, 'wood', tq),
+      mkPart('head', 100, 30, 7, 4, t=>Math.max(.05,1-t*t), m, tq)
+    ];
+    joints=['rivet'];
+  }
+  const hd=isSw(c.k)?pr[0]:pr[1];
+  const q=calcQ(c.k, pr, joints);
+  const price=priceOf(c.base, hd.matId, q);
+  const risk=MATS[hd.matId].crackRisk;
+  const buy=Math.max(10, Math.round(price*(1.4+risk)));
+  return {
+    id:uid(), kind:c.k, type:c.name,
+    L:Math.round(Math.max(hd.w,hd.h)),
+    matId:hd.matId, q, joints, pr,
+    parts:pr.map(p=>p.n), base:c.base, price, buy,
+    sharp:hd.sharp||0
+  };
+}
+function getStock(){
+  let L=store.get(STOCK);
+  if(!L.length){ L=Array.from({length:6}, ()=>genItem(pickOf(CAT))); store.set(STOCK,L); }
+  return L;
+}
+function toForge(id){
+  const L=store.get(KEY), p=L.find(o=>o.id===id);
+  if(!p) return;
+  if(billets.length>=MAX_BILLETS){ shopNote='Слишком много заготовок — очисти кузницу.'; return; }
+  if(!MATS[p.matId]){ shopNote='Материал детали неизвестен (сплав утерян).'; return; }
+  if(!p.pts || p.pts.length!==p.C*p.R){ shopNote='Деталь повреждена: сетка не совпадает с размерами.'; return; }
+  const b=new Billet(40,28,p.matId), s=b.s, a=anvilR();
+  const cx=a.x+a.w/2, cy=a.y-p.h*s/2-60, C=p.C, R=p.R, m=C>>1;
+  b.base=0; b.th=0; b.cols=C; b.rows=R;
+  b.p=p.pts.map(q=>({x:cx+q[0]*s, y:cy+q[1]*s, px:cx+q[0]*s, py:cy+q[1]*s, dev:0}));
+  b.per=perim(C,R); b.links=[];
+  b.h0=Math.max(8, Math.hypot(b.p[(R-1)*C+m].x-b.p[m].x, b.p[(R-1)*C+m].y-b.p[m].y));
+  Object.assign(b,{
+    T:20, burn:p.burn||0, scale:p.scale||0, hard:p.hard||0,
+    cracks:(p.crk||[]).map(c=>[...c]),
+    wrap:p.wrap?1:0, flipped:false, locked:false, pinned:false, lockTh:0, rough:0,
+    partsMats: p.partsMats ? [...p.partsMats] : null
+  });
+  if(p.stamp) b.stamp={type:p.stamp.type, x:p.stamp.x||0, y:p.stamp.y||0};
+  b.setRest();
+  billets.push(b);
+  cur=b;
+  store.set(KEY, L.filter(o=>o.id!==id));
+  $('shop').hidden=true;
+  say('Деталь на наковальне. Чини: сглаживай молотом и гладилкой, трещину можно вырубить зубилом.');
+}
+
+let shopNote='';
+function finalPrice(w){
+  let p=w.price??priceOf(350,'steel',w.q);
+  if(w.testScore!==undefined && w.pr && w.pr.every(x=>!x.cracks))
+    p=Math.round(p*(1+w.testScore/200));
+  return p;
+}
+function renderShop(){
+  renderCoins();
+  const S=store.get(SKEY), Pt=store.get(KEY), St=getStock(), mo=money(), act=getActive();
+  $('shopBody').innerHTML =
+    `<p class="dim">Формула цены: базовая × коэффициент материала × (качество/100); при 100% бонус ×1,5. Лавка продаёт дороже на 40% + риск.</p>`
+    +`<p style="color:var(--brass);min-height:20px">${shopNote}</p>`
+    +`<h2>Лавка торговца</h2>`
+    +St.map(w=>{
+      const risk=MATS[w.matId].crackRisk;
+      return `<div class="srow"><b>${w.type} · ${w.q}%</b><span class="dim">${MATS[w.matId].name} · ${w.L} мм · ${w.parts.join(' + ')} · риск ${(risk*100).toFixed(0)}%</span><span style="color:var(--brass);font-weight:700">${w.buy} мон.</span><button class="primary" data-a="buy" data-id="${w.id}"${mo<w.buy?' disabled':''}>Купить</button></div>`;
+    }).join('')
+    +`<button data-a="ref" style="width:auto;margin-bottom:6px">Обновить (20 мон.)</button>`
+    +`<h2 style="margin-top:14px">Моя оружейная</h2>`
+    +(S.length
+      ? S.slice().reverse().map(w=>{
+          const pr=finalPrice(w);
+          const ench=w.enchant;
+          const enchHtml=ench?`<div class="dim" style="font-size:12px;margin-top:4px;line-height:1.4">✨ Круги: ${enchCirclesText(ench.circles)}<br>${ench.combos.length?`Синергии: ${ench.combos.join(', ')}<br>`:''}Эффект: ${ench.effectText}<br>Требует int ${ench.reqInt} · ×${ench.priceMultiplier} к цене</div>`:'';
+          return `<div class="srow"><b>${w.type||'Меч'} · ${w.q}%</b><span class="dim">${w.L?w.L+' мм · ':''}${w.matId?((MATS[w.matId]||{name:'Неизвестный сплав'}).name)+' · ':''}${w.parts.join(' + ')}${w.sharp?' · острота '+w.sharp+'%':''}${w.testScore!==undefined?' · тест '+w.testScore+'%':''}${enchHtml}${act&&!contractMatch(act,w)?`<div style="font-size:12px;margin-top:4px;color:var(--bad)">Не подходит под заказ: ${contractWhy(act,w).join('; ')||'соединение'}</div>`:''}</span><span style="color:var(--brass);font-weight:700">${pr} мон.</span><button class="primary" data-a="sell" data-id="${w.id}">Продать</button><button data-a="test" data-id="${w.id}">Тест</button><button data-enchant="${w.id}">${w.enchant?'✨ Перезачаровать':'✨ Зачаровать'}</button>${act&&contractMatch(act,w)?'<button class="primary" data-a="deliver" data-id="'+w.id+'">Сдать по заказу</button>':''}<button data-a="dis" data-id="${w.id}"${w.pr?'':' disabled'}>Разобрать</button><button class="quiet" data-a="dw" data-id="${w.id}">✕</button></div>`;
+        }).join('')
+      : '<p class="dim">Пусто — собери оружие на верстаке (B) или купи в лавке.</p>')
+    +`<h2 style="margin-top:14px">Детали на складе</h2>`
+    +(Pt.length
+      ? Pt.map(p=>`<div class="srow"><b>${p.n}</b><span class="dim">${Math.round(p.w)} × ${Math.round(p.h)} мм${p.burn?' · пережог '+p.burn:''}${p.cracks?' · трещина':''}${p.sharp?' · острота '+p.sharp+'%':''}${p.stamp?' · '+({hole:'проушина',fuller:'дол',socket:'втулка'}[p.stamp.type]||'штамп'):''}</span><button data-a="tf" data-id="${p.id}">На наковальню</button><button class="primary" data-a="sellpart" data-id="${p.id}">Продать</button><button class="quiet" data-a="dp" data-id="${p.id}">Удалить</button></div>`).join('')
+      : '<p class="dim">Склад деталей пуст.</p>');
+}
+$('shopBody').onclick=e=>{
+  const btn=e.target.closest('button');
+  if(!btn || btn.dataset.enchant) return;   // «Зачаровать» обрабатывается отдельно
+  const id=+btn.dataset.id, a=btn.dataset.a, S=store.get(SKEY);
+  shopNote='';
+  if(a==='sell'){
+    const w=S.find(o=>o.id===id);
+    if(w){ const pr=finalPrice(w); earnSale(w,pr); store.set(SKEY, S.filter(o=>o.id!==id)); shopNote=`Продано: ${w.type||'Меч'} за ${pr} монет.`; }
+  }
+  if(a==='sellpart'){ sellPart(id); }
+  if(a==='dw') store.set(SKEY, S.filter(o=>o.id!==id));
+  if(a==='dp') store.set(KEY, store.get(KEY).filter(o=>o.id!==id));
+  if(a==='test'){ openTest(id); return; }
+  if(a==='deliver'){ deliverContract(id); return; }
+  if(a==='dis'){
+    const w=S.find(o=>o.id===id);
+    if(w&&w.pr){
+      store.set(KEY, [...store.get(KEY), ...w.pr.map((p,i)=>({...p, id:uid()+i, reused:true}))]);
+      store.set(SKEY, S.filter(o=>o.id!==id));
+      shopNote=`${w.type} разобран — детали на складе.`;
+    }
+  }
+  if(a==='buy'){
+    const St=getStock(), w=St.find(o=>o.id===id);
+    if(w&&money()>=w.buy){
+      setMoney(money()-w.buy);
+      const {buy, ...own}=w;
+      own.boughtFor=buy;
+      store.set(SKEY, [...S, own]);
+      store.set(STOCK, [...St.filter(o=>o.id!==id), genItem(pickOf(CAT))]);
+      shopNote=`Куплено: ${w.type} за ${w.buy}.`;
+    } else shopNote='Не хватает монет.';
+  }
+  if(a==='ref'){
+    if(money()>=20){ setMoney(money()-20); store.set(STOCK, Array.from({length:6}, ()=>genItem(pickOf(CAT)))); shopNote='Новый товар.'; }
+    else shopNote='Не хватает монет.';
+  }
+  if(a==='tf'){ toForge(id); if($('shop').hidden) return; }
+  renderShop();
+};
+function toggleShop(){
+  const b=$('shop');
+  b.hidden=!b.hidden;
+  if(!b.hidden){
+    $('bench').hidden=true; $('testBox').hidden=true; $('stampBox').hidden=true;
+    shopNote=''; renderShop();
+  }
+}
+$('shopBtn').onclick=$('shopClose').onclick=toggleShop;
+
+/* ===================== КОНТРАКТЫ ===================== */
+const getActive=()=>store.get(AKEY)[0]||null;
+const setActive=c=>store.set(AKEY, c?[c]:[]);
+function genContract(){
+  const kind=pickOf(['sword','sword0','axe','spear']), K=KIND[kind];
+  const matId=pickOf(['steel','iron','bronze','titanium','gold','copper','silver']);
+  const mat=MATS[matId], risk=mat.crackRisk;
+  const minQ=Math.round(rnd(30,60));
+  const minSharp=Math.round(rnd(35,65));
+  const joint=pickOf(['weld','rivet','resin']);
+  const Lmin=isSw(kind)?rnd(160,260):kind==='axe'?rnd(180,260):rnd(200,260);
+  const base=kind==='sword'?700:kind==='sword0'?650:kind==='axe'?300:240;
+  const riskBonus=1+risk*1.5;
+  const pay=Math.round(priceOf(base,matId,minQ)*riskBonus);
+  return {id:uid(), kind, name:K.name, matId, matName:mat.name, minQ, minSharp, joint, Lmin:Math.round(Lmin), risk, pay};
+}
+function contractMatch(c,w){
+  if(!c||!w) return false;
+  if(w.kind!==c.kind) return false;
+  if(w.matId!==c.matId) return false;
+  if((w.q||0)<c.minQ) return false;
+  if((w.sharp||0)<c.minSharp) return false;
+  if((w.L||0)<c.Lmin) return false;
+  // Цельнокованое оружие с наковальни (одна деталь, сварка) подходит под любое соединение
+  const solid = Array.isArray(w.pr) && w.pr.length===1 && Array.isArray(w.joints) && w.joints.length===1 && w.joints[0]==='weld';
+  if(!solid && c.joint && Array.isArray(w.joints) && !w.joints.includes(c.joint)) return false;
+  return true;
+}
+function contractWhy(c,w){
+  const r=[];
+  if(w.kind!==c.kind) r.push('вид оружия (нужен: '+c.name+')');
+  if(w.matId!==c.matId) r.push('материал (нужен: '+c.matName+')');
+  if((w.q||0)<c.minQ) r.push('качество '+(w.q||0)+'% < '+c.minQ+'%');
+  if((w.sharp||0)<c.minSharp) r.push('острота '+(w.sharp||0)+'% < '+c.minSharp+'%');
+  if((w.L||0)<c.Lmin) r.push('длина '+(w.L||0)+' < '+c.Lmin+' мм');
+  return r;
+}
+function deliverContract(id){
+  const c=getActive(), S=store.get(SKEY), w=S.find(o=>o.id===id);
+  if(!c||!w) return;
+  if(!contractMatch(c,w)){ shopNote='Изделие не соответствует требованиям заказа.'; renderShop(); return; }
+  earnSale(w,c.pay);
+  store.set(SKEY, S.filter(o=>o.id!==id));
+  setActive(null);
+  const L=store.get(CKEY);
+  if(L.length<3) L.push(genContract());
+  store.set(CKEY, L);
+  shopNote=`Заказ сдан! Получено ${c.pay} монет.`;
+  renderContracts(); renderShop();
+}
+const MAX_CONTRACT_LEN = 260;   // максимальная требуемая длина в заказах, мм
+/* Подтягиваем старые (уже сохранённые) заказы под текущие лимиты риска и требований */
+function fixContract(c){
+  if(!c) return false;
+  let ch=false;
+  const cap=(k,v)=>{ if(c[k]>v){ c[k]=v; ch=true; } };
+  cap('risk',MAX_CRACK); cap('minQ',60); cap('minSharp',65);
+  cap('Lmin', MAX_CONTRACT_LEN);
+  return ch;
+}
+function renderContracts(){
+  let L=store.get(CKEY);
+  { let ch=false; for(const c of L) ch=fixContract(c)||ch; if(ch) store.set(CKEY,L); }
+  { const a0=getActive(); if(a0 && fixContract(a0)) setActive(a0); }
+  if(!L.length){ L=[genContract(),genContract(),genContract()]; store.set(CKEY,L); }
+  const act=getActive();
+  $('activeBox').innerHTML=act
+    ? `<div class="crow" style="border-color:var(--ember)"><b>Активный: ${act.name} · ${act.matName}</b><div class="req">Качество ≥ ${act.minQ}%, острота ≥ ${act.minSharp}%, соединение: ${act.joint}, длина ≥ ${act.Lmin} мм</div><div class="risk">Риск: ${(act.risk*100).toFixed(0)}%</div><div class="reward">Оплата: ${act.pay} монет</div><button data-cancel="1" class="quiet">Отменить</button></div>`
+    : '<div class="dim">Активного заказа нет.</div>';
+  $('contracts').innerHTML=L.map(c=>
+    `<div class="crow"><b>${c.name} · ${c.matName}</b><div class="req">Качество ≥ ${c.minQ}%, острота ≥ ${c.minSharp}%, соединение: ${c.joint}, длина ≥ ${c.Lmin} мм</div><div class="risk">Риск: ${(c.risk*100).toFixed(0)}%</div><div class="reward">Оплата: ${c.pay} монет</div><button data-cid="${c.id}" class="primary">Взять заказ</button></div>`
+  ).join('');
+  $('contracts').querySelectorAll('button[data-cid]').forEach(btn=>{
+    btn.onclick=()=>{
+      const c=L.find(o=>o.id===+btn.dataset.cid);
+      if(!c) return;
+      setActive(c);
+      store.set(CKEY, L.filter(o=>o.id!==c.id));
+      say(`Заказ принят: ${c.name} из ${c.matName}. Оплата ${c.pay} монет.`);
+      renderContracts();
+    };
+  });
+  const cb=$('activeBox').querySelector('button[data-cancel]');
+  if(cb) cb.onclick=()=>{
+    const c=getActive();
+    const fresh=store.get(CKEY);
+    setActive(null);
+    store.set(CKEY, [...fresh, c]);
+    say('Заказ отменён.');
+    renderContracts();
+    if(!$('shop').hidden) renderShop();
+  };
+}
+
+/* Обновить список доступных заказов (активный заказ не трогаем) */
+$('refreshContractsBtn').onclick=()=>{
+  store.set(CKEY,[genContract(),genContract(),genContract()]);
+  say('Список заказов обновлён.');
+  renderContracts();
+};
+
+/* Tab — показать активный заказ поверх кузницы (пока клавиша зажата) */
+function showOrderPanel(){
+  const act=getActive(), box=$('orderPanel');
+  if(!act){
+    box.innerHTML='<h3>📜 Заказ</h3><div class="dim">Активного заказа нет. Возьмите заказ в списке справа.</div>';
+  } else {
+    const have=(store.get(SKEY)||[]).filter(w=>contractMatch(act,w)).length;
+    box.innerHTML=`<h3>📜 Активный заказ</h3>
+      <div><b>${act.name} · ${act.matName}</b></div>
+      <div>Качество ≥ <b>${act.minQ}%</b></div>
+      <div>Острота ≥ <b>${act.minSharp}%</b></div>
+      <div>Длина ≥ <b>${act.Lmin} мм</b></div>
+      <div>Соединение: <b>${act.joint}</b> <span class="dim">(цельнокованое подходит всегда)</span></div>
+      <div style="margin-top:4px;color:var(--brass)">Оплата: <b>${act.pay} монет</b> · риск ${(act.risk*100).toFixed(0)}%</div>
+      <div style="margin-top:4px;color:${have?'var(--ok)':'var(--dim)'}">Подходящих изделий в оружейной: ${have}</div>`;
+  }
+  box.hidden=false;
+}
+addEventListener('keydown', e=>{
+  if(e.code!=='Tab') return;
+  if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+  e.preventDefault();
+  if(!e.repeat) showOrderPanel();
+});
+addEventListener('keyup', e=>{ if(e.code==='Tab') $('orderPanel').hidden=true; });
+addEventListener('blur', ()=>{ $('orderPanel').hidden=true; });
+
+/* ===================== СТАРТ ===================== */
+renderContracts();
+renderCoins();
+resize();
+$('hint').textContent=DEF;
+if(IS_TOUCH && innerHeight>innerWidth) say('Для удобства переверни телефон горизонтально.');
+// Заготовка при запуске не создаётся — берите её кнопкой «Положить на наковальню»
+requestAnimationFrame(loop);
+
+/* ===================== ОБРАБОТЧИКИ МАГИИ ===================== */
+document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => buyIntXP(+b.dataset.buy));
+/* confirm() в песочнице блокируется — подтверждаем вторым нажатием на самой кнопке */
+function armConfirm(btn, label, action){
+  if (btn._armed){ clearTimeout(btn._t); btn._armed=false; btn.textContent=btn._orig; action(); return; }
+  btn._orig = btn.textContent; btn._armed = true; btn.textContent = label;
+  btn._t = setTimeout(()=>{ btn._armed=false; btn.textContent=btn._orig; }, 4000);
+}
+$('intResetBtn').onclick = function(){ armConfirm(this, 'Точно сбросить? Нажмите ещё раз', resetInt); };
+$('mgUpBtn').onclick = levelUpMagic;
+$('mgMaxBtn').onclick = levelUpMagicMax;
+$('intBuyMax').onclick = buyIntMax;
+$('resetAllBtn').onclick = function(){ armConfirm(this, '⚠ Точно? Нажмите ещё раз — НЕОБРАТИМО', resetAllProgress); };
+
+/* ---------- Модал зачарования ---------- */
+let enchTargetId = null;
+
+let enchSel = new Set(), enchLimit = 40, enchQuery = '';
+
+function openEnchant(weaponId){
+  if (!magicUnlocked()){ say('Магия откроется после ранга «Профессионал».'); return; }
+  const w = store.get(SKEY).find(s => s.id === weaponId);
+  if (!w){ say('Оружие не найдено.'); return; }
+  enchTargetId = weaponId;
+  enchSel = new Set((w.enchant?.circles || []).filter(id => circleById(id)));
+  enchLimit = 40; enchQuery = ''; $('enchSearch').value = '';
+  $('enchantBox').hidden = false;
+  $('enchWeapon').textContent = `${w.type || w.kind} · ${(MATS[w.matId]||{name:'?'}).name} · ${w.q}%`;
+  renderCirclePicker();
+}
+
+/* Все открытые круги: сначала самые сильные (новые), потом исходные */
+function enchAvailable(){
+  const L = effMagicLevel(), q = enchQuery.trim().toLowerCase(), out = [];
+  for (let k = Math.min(GEN_TOTAL, 2 * L) - 1; k >= 0; k--){
+    const c = circleById('g' + k);
+    if (!q || c.name.toLowerCase().includes(q)) out.push(c);
+  }
+  for (const c of Object.values(CIRCLES))
+    if (c.minMagic <= L && (!q || c.name.toLowerCase().includes(q))) out.push(c);
+  return out;
+}
+
+function toggleCircle(id){
+  if (enchSel.has(id)) enchSel.delete(id);
+  else {
+    const slots = maxCircles();
+    if (enchSel.size >= slots){ say(`Не более ${slots} кругов — слоты заняты.`); return; }
+    enchSel.add(id);
+  }
+  renderCirclePicker();
+}
+
+function circleButton(c, extra){
+  const btn = document.createElement('button');
+  btn.className = 'circle-btn' + (enchSel.has(c.id) ? ' active' : '');
+  btn.innerHTML =
+    `<span class="circle-swatch" style="background:${c.color}"></span>` +
+    `<span>${c.name}</span>` + (extra || `<span class="dim" style="font-size:11px;margin-left:auto">${c.base ? 'стихия' : 'мод.'} · mg${c.minMagic}</span>`);
+  return btn;
+}
+
+function renderCirclePicker(){
+  const slots = maxCircles();
+  $('enchSlots').textContent = `${enchSel.size} / ${slots}`;
+
+  const selBox = $('enchSelected');
+  selBox.innerHTML = enchSel.size ? '' : '<span class="dim" style="font-size:12px">Ничего не выбрано</span>';
+  let shownChips = 0;
+  for (const id of enchSel){
+    if (++shownChips > 150){ selBox.insertAdjacentHTML('beforeend', `<span class="dim" style="font-size:12px">…и ещё ${enchSel.size - 150}</span>`); break; }
+    const c = circleById(id);
+    const b = circleButton(c, '<span class="dim">✕</span>');
+    b.style.width = 'auto';
+    b.onclick = () => toggleCircle(id);
+    selBox.appendChild(b);
+  }
+
+  const list = enchAvailable();
+  const box = $('enchCircles');
+  box.innerHTML = '';
+  for (const c of list.slice(0, enchLimit)){
+    const b = circleButton(c);
+    b.onclick = () => toggleCircle(c.id);
+    box.appendChild(b);
+  }
+  if (!list.length) box.innerHTML = '<span class="dim" style="font-size:12px">Ничего не найдено</span>';
+  const more = list.length - enchLimit;
+  $('enchMore').hidden = more <= 0;
+  $('enchMore').textContent = `Показать ещё (${more})`;
+  $('enchFound').textContent = `· найдено ${list.length.toLocaleString('ru')}` +
+    (effMagicLevel() < magicLevel() ? ` · ⚠ int ограничивает магию до ур. ${effMagicLevel()} из ${magicLevel()}` : (magicLevel() < MAGIC_MAX ? ` · новые круги — на уровне ${magicLevel() + 1}` : ''));
+  previewEnchant();
+}
+
+/* Авто-набор: сильнейший открытый круг каждого семейства, пока хватает слотов */
+function enchAutoPick(){
+  const L = effMagicLevel(), slots = maxCircles(), top = new Map(), all = [];
+  for (let k = Math.min(GEN_TOTAL, 2 * L) - 1; k >= 0; k--){
+    const c = circleById('g' + k); all.push(c);
+    if (!top.has(c.fam)) top.set(c.fam, c);
+  }
+  for (const c of Object.values(CIRCLES))
+    if (c.minMagic <= L){ all.push(c); if (!top.has(c.fam)) top.set(c.fam, c); }
+  const best = [...top.values()].sort((a, b) => b.pw - a.pw);
+  const bs = best.filter(c => c.base), ms = best.filter(c => !c.base), pick = [];
+  for (let i = 0; pick.length < slots && (i < bs.length || i < ms.length); i++){   // стихия, модификатор, стихия…
+    if (bs[i]) pick.push(bs[i]);
+    if (pick.length < slots && ms[i]) pick.push(ms[i]);
+  }
+  for (const c of all){ if (pick.length >= slots) break; if (!pick.includes(c)) pick.push(c); }
+  enchSel = new Set(pick.map(c => c.id));
+  renderCirclePicker();
+}
+
+function previewEnchant(){
+  const calc = computeEnchantment([...enchSel]);
+  const prev = $('enchPreview');
+  const cost = $('enchCost');
+  const btn  = $('enchApply');
+  if (calc.error){
+    prev.textContent = '⚠ ' + calc.error;
+    cost.textContent = '—';
+    btn.disabled = true;
+    return;
+  }
+  cost.textContent = `${calc.cost.toLocaleString('ru')} монет`;
+  const lines = calc.lines.slice(0, 12).map(l => `<div>• ${l}</div>`).join('') +
+    (calc.lines.length > 12 ? `<div class="dim">…и ещё ${calc.lines.length - 12}</div>` : '');
+  prev.innerHTML = `
+    <div>Множитель цены: <b>×${calc.priceMultiplier}</b></div>
+    <div>Требует int: <b>${calc.reqInt.toLocaleString('ru')}</b> (у вас ${intLevel().toLocaleString('ru')})</div>
+    <div>Синергии: ${calc.combos.join(', ') || '—'}</div>
+    <div style="margin-top:6px">${calc.effectText}</div>
+    <div style="margin-top:6px">${lines}</div>
+  `;
+  btn.disabled = intLevel() < calc.reqInt || money() < calc.cost;
+}
+
+$('enchSearch').oninput = e => { enchQuery = e.target.value; enchLimit = 40; renderCirclePicker(); };
+$('enchMore').onclick  = () => { enchLimit += 40; renderCirclePicker(); };
+$('enchAuto').onclick  = enchAutoPick;
+$('enchClear').onclick = () => { enchSel = new Set(); renderCirclePicker(); };
+$('enchClose').onclick = () => { $('enchantBox').hidden = true; };
+$('enchApply').onclick = () => {
+  if (!enchTargetId) return;
+  if (applyEnchantment(enchTargetId, [...enchSel])){
+    $('enchantBox').hidden = true;
+    if (!$('shop').hidden) renderShop();
+  }
+};
+
+/* ---------- Кнопка «✨ Зачаровать» на карточках оружия ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-enchant]');
+  if (b) openEnchant(+b.dataset.enchant);
+});
+
+/* ---------- Начальный HUD ---------- */
+updateMagicHUD();
+</script>
+</body>
+</html>
